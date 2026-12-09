@@ -143,13 +143,9 @@ fucknode 后端特点
 
 ## 一键安装
 
-在使用 systemd 的 Linux amd64 或 arm64 服务器上，以 root 身份运行以下命令安装 v1.0.1。
-
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh) v1.0.1
+bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)
 ```
-
-安装包和 SHA-256 校验文件由公开发布仓库提供。 [GitHub Releases](https://github.com/print520/fucknode-backend/releases)
 
 ## 离线包安装
 
