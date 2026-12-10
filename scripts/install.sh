@@ -1,25 +1,48 @@
 #!/bin/bash
 
+# GitHub 仓库地址（后续更换仓库只需修改此处，或通过 FUCKNODE_REPO 环境变量覆盖）
 GITHUB_REPO="${FUCKNODE_REPO:-print520/fucknode-backend}"
+GITHUB_RAW_BRANCH="${FUCKNODE_BRANCH:-main}"
 
 red='\033[0;31m'
 green='\033[0;32m'
 yellow='\033[0;33m'
 plain='\033[0m'
 
+cur_dir=$(pwd)
+
 # check root
 [[ $EUID -ne 0 ]] && echo -e "${red}错误：${plain} 必须使用root用户运行此脚本！\n" && exit 1
 
-if [[ $(uname -s) != Linux ]]; then
-    echo "此安装脚本用于 Linux。" >&2
-    exit 1
+# check os
+if [[ -f /etc/redhat-release ]]; then
+    release="centos"
+elif cat /etc/issue | grep -Eqi "debian"; then
+    release="debian"
+elif cat /etc/issue | grep -Eqi "ubuntu"; then
+    release="ubuntu"
+elif cat /etc/issue | grep -Eqi "centos|red hat|redhat"; then
+    release="centos"
+elif cat /proc/version | grep -Eqi "debian"; then
+    release="debian"
+elif cat /proc/version | grep -Eqi "ubuntu"; then
+    release="ubuntu"
+elif cat /proc/version | grep -Eqi "centos|red hat|redhat"; then
+    release="centos"
+else
+    echo -e "${red}未检测到系统版本，请联系脚本作者！${plain}\n" && exit 1
 fi
 
-case "$(uname -m)" in
-    x86_64|amd64) arch=amd64 ;;
-    aarch64|arm64) arch=arm64 ;;
-    *) echo "仅支持 Linux amd64 和 arm64。" >&2; exit 1 ;;
-esac
+arch=$(arch)
+
+if [[ $arch == "x86_64" || $arch == "x64" || $arch == "amd64" ]]; then
+    arch="amd64"
+elif [[ $arch == "aarch64" || $arch == "arm64" ]]; then
+    arch="arm64"
+else
+    arch="amd64"
+    echo -e "${red}检测架构失败，使用默认架构: ${arch}${plain}"
+fi
 
 echo "架构: ${arch}"
 
@@ -28,15 +51,26 @@ if [ "$(getconf WORD_BIT)" != '32' ] && [ "$(getconf LONG_BIT)" != '64' ]; then
     exit 2
 fi
 
-install_base() {
-    if command -v yum >/dev/null 2>&1; then
-        yum install epel-release -y || return 1
-        yum install wget curl tar crontabs socat tzdata -y
-    elif command -v apt >/dev/null 2>&1; then
-        apt install wget curl tar cron socat tzdata -y
-    else
-        echo "此脚本支持使用 apt 或 yum 的 systemd 系统。" >&2
+function is_cmd_exist() {
+    local cmd="$1"
+    if [ -z "$cmd" ]; then
         return 1
+    fi
+
+    which "$cmd" > /dev/null 2>&1
+    if [ $? -eq 0 ]; then
+        return 0
+    fi
+
+    return 2
+}
+
+install_base() {
+    if [[ x"${release}" == x"centos" ]]; then
+        yum install epel-release -y
+        yum install wget curl tar crontabs socat tzdata -y
+    else
+        apt install wget curl tar cron socat tzdata -y
     fi
 }
 
@@ -45,8 +79,7 @@ check_status() {
     if [[ ! -f /etc/systemd/system/fucknode.service ]]; then
         return 2
     fi
-    temp=$(systemctl status fucknode | grep Active | awk '{print $3}' | cut -d "(" -f2 | cut -d ")" -f1)
-    if [[ x"${temp}" == x"running" ]]; then
+    if systemctl is-active --quiet fucknode; then
         return 0
     else
         return 1
@@ -58,86 +91,111 @@ install_acme() {
     /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
 }
 
-download_release() {
-    local version="${1#v}"
-    local asset="fucknode-linux-${arch}.tar.gz"
-    local archive="$staging_dir/$asset"
-    local repo_url="https://github.com/${GITHUB_REPO}/releases"
-    local download_url expected_sha actual_sha
+stage_release() {
+    local stage_dir="$1" version="${2#v}"
+    local archive="$stage_dir/fucknode.tar.gz"
+    local sha_file="$archive.sha256"
+    local staged_install="$stage_dir/fucknode"
 
+    local release_url="https://github.com/${GITHUB_REPO}/releases"
+    local asset="fucknode-linux-${arch}.tar.gz"
+    local download_url
     if [[ -z "$version" ]]; then
-        download_url="$repo_url/latest/download/$asset"
+        download_url="$release_url/latest/download/$asset"
         wget -O "$archive" "$download_url" || return 1
     else
-        download_url="$repo_url/download/v$version/$asset"
+        download_url="$release_url/download/v$version/$asset"
         if ! wget -O "$archive" "$download_url"; then
-            download_url="$repo_url/download/$version/$asset"
+            download_url="$release_url/download/$version/$asset"
             wget -O "$archive" "$download_url" || return 1
         fi
     fi
 
-    if ! wget -q -O "$archive.sha256" "$download_url.sha256"; then
-        echo "下载 SHA-256 校验文件失败，安装已中止。" >&2
-        return 1
-    fi
-    expected_sha=$(awk 'NR == 1 {print $1}' "$archive.sha256")
-    if command -v sha256sum >/dev/null 2>&1; then
-        actual_sha=$(sha256sum "$archive" | awk '{print $1}')
-    elif command -v shasum >/dev/null 2>&1; then
-        actual_sha=$(shasum -a 256 "$archive" | awk '{print $1}')
-    else
-        echo "缺少 SHA-256 校验工具。" >&2
-        return 1
-    fi
-    if [[ -z "$expected_sha" || "$expected_sha" != "$actual_sha" ]]; then
-        echo "SHA-256 校验失败，安装已中止。" >&2
-        return 1
-    fi
-    echo -e "${green}SHA-256 校验通过${plain}"
-
-    tar -xzf "$archive" -C "$staging_dir" || return 1
-    local package="$staging_dir/fucknode"
-    if [[ ! -x "$package/fucknode" || ! -f "$package/fucknode.sh" ||
-          ! -f "$package/fucknode.service" || ! -f "$package/fucknode@.service" ]] ||
-       [[ ! -f "$package/example/fucknode.conf" && ! -f "$package/fucknode.conf" ]]; then
-        echo "Release 安装包缺少必需文件。" >&2
-        return 1
-    fi
-}
-
-cleanup_install() {
-    if [[ -e "$staging_dir/previous" && ! -e /usr/local/fucknode ]]; then
-        if ! mv "$staging_dir/previous" /usr/local/fucknode; then
-            echo "原安装保存在 $staging_dir/previous。" >&2
-            return
+    if wget -q -O "${sha_file}" "${download_url}.sha256"; then
+        local expected_sha actual_sha
+        expected_sha="$(awk 'NR == 1 {print $1}' "${sha_file}")"
+        if command -v sha256sum >/dev/null 2>&1; then
+            actual_sha="$(sha256sum "$archive" | awk '{print $1}')"
+        elif command -v shasum >/dev/null 2>&1; then
+            actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
+        else
+            actual_sha=""
         fi
+        if [[ -z "${expected_sha}" || -z "${actual_sha}" || "${expected_sha}" != "${actual_sha}" ]]; then
+            echo -e "${red}SHA-256 校验失败，安装包可能已被篡改或损坏，已中止安装！${plain}"
+            return 1
+        fi
+        echo -e "${green}SHA-256 校验通过${plain}"
+    else
+        echo -e "${red}下载 SHA-256 校验文件失败 (${download_url}.sha256)，已中止安装！${plain}"
+        return 1
     fi
-    rm -rf -- "$staging_dir"
+
+    if ! tar -xzf "$archive" -C "$stage_dir" ||
+        [[ ! -f "$staged_install/fucknode" || ! -f "$staged_install/fucknode.service" ||
+           ! -f "$staged_install/fucknode@.service" ]]; then
+        echo -e "${red}解包失败或安装包缺少核心文件${plain}" >&2
+        return 1
+    fi
 }
 
 install_management_script() {
     local pending_script
+    bash -n "$1" || return 1
     pending_script=$(mktemp /usr/bin/.fucknode.XXXXXX) || return 1
-    if ! install -m 755 "$1" "$pending_script" || ! mv -f "$pending_script" /usr/bin/fucknode; then
+    if ! install -m 755 "$1" "$pending_script" || ! mv -f -- "$pending_script" /usr/bin/fucknode; then
         rm -f -- "$pending_script"
         return 1
     fi
     ln -sf /usr/bin/fucknode /usr/local/bin/fucknode
 }
 
-install_fucknode() {
-    if [[ -e /usr/local/fucknode ]]; then
-        mv /usr/local/fucknode "$staging_dir/previous" || return 1
+cleanup_install() {
+    local stage="$1" destination="$2" status="$3"
+    local previous="$stage/previous"
+    if [[ "$status" != 0 && ( -e "$previous" || -L "$previous" ) ]]; then
+        if [[ -e "$destination" || -L "$destination" ]] || ! mv -T -- "$previous" "$destination"; then
+            echo -e "${yellow}原安装文件保存在 $previous${plain}" >&2
+            return
+        fi
     fi
-    mv "$staging_dir/fucknode" /usr/local/fucknode || return 1
-    cd /usr/local/fucknode || return 1
-    local installed_version
-    installed_version=$(./fucknode --version 2>/dev/null || true)
-    mkdir /etc/fucknode/ -p
-    rm /etc/systemd/system/fucknode.service -f
-    rm /etc/systemd/system/fucknode@.service -f
-    cp -f fucknode.service /etc/systemd/system/
-    cp -f fucknode@.service /etc/systemd/system/
+    rm -rf -- "$stage"
+}
+
+install_fucknode() (
+    install_dir="/usr/local/fucknode"
+    stage_dir=$(mktemp -d "/usr/local/.fucknode-install.XXXXXX") || exit 1
+    trap 'cleanup_install "$stage_dir" "$install_dir" "$?"' EXIT
+    stage_release "$stage_dir" "${1:-}" || exit 1
+
+    local staged_install="$stage_dir/fucknode"
+    local previous_install="$stage_dir/previous"
+    local last_version
+    if [[ ! -f "$staged_install/example/fucknode.conf" && ! -f "$staged_install/fucknode.conf" ]]; then
+        echo -e "${red}安装包缺少配置模板${plain}" >&2
+        exit 1
+    fi
+    if [[ ! -f "$staged_install/fucknode.sh" ]]; then
+        if ! wget -O "$staged_install/fucknode.sh" "https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_RAW_BRANCH}/scripts/fucknode.sh"; then
+            echo -e "${red}下载 fucknode 管理脚本失败${plain}" >&2
+            exit 1
+        fi
+    fi
+    bash -n "$staged_install/fucknode.sh" || exit 1
+    chmod +x "$staged_install/fucknode" || exit 1
+    if ! last_version="$("$staged_install/fucknode" --version 2>/dev/null ||
+        "$staged_install/fucknode" -v 2>/dev/null)"; then
+        echo -e "${red}无法执行安装包中的核心程序${plain}" >&2
+        exit 1
+    fi
+
+    if [[ -e "$install_dir" || -L "$install_dir" ]]; then
+        mv -T -- "$install_dir" "$previous_install" || exit 1
+    fi
+    mv -T -- "$staged_install" "$install_dir" || exit 1
+    cd "$install_dir" || exit 1
+    mkdir -p /etc/fucknode/ || exit 1
+    cp -f fucknode.service fucknode@.service /etc/systemd/system/ || exit 1
     sed -i 's/\r$//' /etc/systemd/system/fucknode.service /etc/systemd/system/fucknode@.service 2>/dev/null || true
     if [[ -d /etc/sysctl.d ]]; then
         cat > /etc/sysctl.d/99-fucknode-quic.conf <<'SYSCTL_EOF'
@@ -148,46 +206,46 @@ net.core.wmem_default = 2097152
 SYSCTL_EOF
         sysctl -p /etc/sysctl.d/99-fucknode-quic.conf >/dev/null 2>&1 || true
     fi
-    systemctl daemon-reload
-    systemctl stop fucknode
-    systemctl enable fucknode
-    echo -e "${green}${installed_version:-fucknode}${plain} 安装完成，已设置开机自启"
+    systemctl daemon-reload || exit 1
+    systemctl stop fucknode || exit 1
+    systemctl enable fucknode || exit 1
 
     local example_dir="."
     if [[ -d example ]]; then
         example_dir="example"
     fi
 
+    local fresh_install=false
     if [[ ! -f /etc/fucknode/fucknode.conf ]]; then
-        cp "${example_dir}/fucknode.conf" /etc/fucknode/
-        echo -e ""
-        echo -e "全新安装，请先配置必要的内容"
-    else
-        systemctl start fucknode
-        sleep 2
-        check_status
-        echo -e ""
-        if [[ $? == 0 ]]; then
-            echo -e "${green}fucknode 重启成功${plain}"
-        else
-            echo -e "${red}fucknode 可能启动失败，请稍后使用 fucknode log 查看日志信息${plain}"
-        fi
+        cp "${example_dir}/fucknode.conf" /etc/fucknode/ || exit 1
+        fresh_install=true
     fi
-
     if [[ ! -f /etc/fucknode/blockList && -f "${example_dir}/blockList" ]]; then
-        cp "${example_dir}/blockList" /etc/fucknode/
+        cp "${example_dir}/blockList" /etc/fucknode/ || exit 1
     fi
     if [[ ! -f /etc/fucknode/whiteList && -f "${example_dir}/whiteList" ]]; then
-        cp "${example_dir}/whiteList" /etc/fucknode/
+        cp "${example_dir}/whiteList" /etc/fucknode/ || exit 1
     fi
     if [[ ! -f /etc/fucknode/dns.yml && -f "${example_dir}/dns.yml" ]]; then
-        cp "${example_dir}/dns.yml" /etc/fucknode/
+        cp "${example_dir}/dns.yml" /etc/fucknode/ || exit 1
     fi
     if [[ ! -f /etc/fucknode/routes.toml && -f "${example_dir}/routes.toml" ]]; then
-        cp "${example_dir}/routes.toml" /etc/fucknode/
+        cp "${example_dir}/routes.toml" /etc/fucknode/ || exit 1
     fi
 
-    install_management_script /usr/local/fucknode/fucknode.sh || return 1
+    install_management_script "$install_dir/fucknode.sh" || exit 1
+    if [[ "$fresh_install" == true ]]; then
+        echo -e "全新安装，请先配置必要的内容"
+    else
+        systemctl start fucknode || exit 1
+        sleep 2
+        if ! check_status; then
+            echo -e "${red}fucknode 未运行，请使用 fucknode log 查看日志${plain}" >&2
+            exit 1
+        fi
+        echo -e "${green}fucknode 重启成功${plain}"
+    fi
+    echo -e "${green}${last_version}${plain} 安装完成，已设置开机自启"
 
     echo -e ""
     echo "fucknode 管理脚本使用方法: "
@@ -211,74 +269,47 @@ SYSCTL_EOF
     echo "fucknode self-update                  - 更新管理脚本"
     echo "fucknode version                      - 查看版本"
     echo "----------------------------------------------------------"
-}
-
-apply_configs() {
-    local conf_file="/etc/fucknode/fucknode.conf"
-    if [[ ! -f ${conf_file} ]]; then
-        echo -e "${red}配置文件 ${conf_file} 不存在，跳过配置写入${plain}"
-        return
-    fi
-    for kv in "$@"; do
-        local key="${kv%%=*}"
-        local value="${kv#*=}"
-        if [[ -z "${key}" || "${key}" == "${kv}" ]]; then
-            echo -e "${yellow}忽略无效配置参数: ${kv}${plain}"
-            continue
-        fi
-        local esc_value
-        esc_value=$(printf '%s\n' "${value}" | sed -e 's/[\/&|]/\\&/g')
-        if grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "${conf_file}"; then
-            sed -i -E "s|^[[:space:]]*${key}[[:space:]]*=.*|${key}=${esc_value}|" "${conf_file}"
-            echo -e "${green}已更新配置项 ${key}${plain}"
-        else
-            echo "${key}=${value}" >> "${conf_file}"
-            echo -e "${green}已添加配置项 ${key}${plain}"
-        fi
-    done
-}
+)
 
 if [[ "${1:-}" == "--self-update" ]]; then
-    staging_dir=$(mktemp -d /usr/local/.fucknode-install.XXXXXX) || exit 1
-    trap cleanup_install EXIT
-    download_release "" || exit 1
-    install_management_script "$staging_dir/fucknode/fucknode.sh" || exit 1
+    stage_dir=$(mktemp -d "/usr/local/.fucknode-install.XXXXXX") || exit 1
+    trap 'rm -rf -- "$stage_dir"' EXIT
+    stage_release "$stage_dir" "" || exit 1
+    install_management_script "$stage_dir/fucknode/fucknode.sh" || exit 1
     echo -e "${green}FuckNode 管理脚本更新完成。${plain}"
     exit 0
 fi
 
-if ! command -v systemctl >/dev/null 2>&1; then
-    echo "此安装入口需要 systemd。"
+is_cmd_exist "systemctl"
+if [[ $? != 0 ]]; then
+    echo "systemctl 命令不存在，请使用较新版本的系统，例如 Ubuntu 18+、Debian 9+"
     exit 1
 fi
 
 version=""
 configs=()
 for arg in "$@"; do
-    if [[ "$arg" == *=* ]]; then
-        configs+=("$arg")
-    elif [[ -z "$version" ]]; then
-        version="$arg"
+    if [[ "${arg}" == *"="* ]]; then
+        configs+=("${arg}")
+    elif [[ -z "${version}" ]]; then
+        version="${arg}"
     fi
 done
 
 echo -e "${green}开始安装${plain}"
 install_base || exit 1
-staging_dir=$(mktemp -d /usr/local/.fucknode-install.XXXXXX) || exit 1
-trap cleanup_install EXIT
-download_release "$version" || exit 1
 install_acme
-install_fucknode || exit 1
+install_fucknode "$version" || exit 1
 
 if [[ ${#configs[@]} -gt 0 ]]; then
     echo -e "${green}开始写入配置${plain}"
-    apply_configs "${configs[@]}"
-    systemctl restart fucknode
+    /usr/bin/fucknode config "${configs[@]}" >/dev/null || exit 1
+    systemctl restart fucknode || exit 1
     sleep 2
-    check_status
-    if [[ $? == 0 ]]; then
+    if check_status; then
         echo -e "${green}fucknode 重启成功${plain}"
     else
         echo -e "${red}fucknode 可能启动失败，请稍后使用 fucknode log 查看日志信息${plain}"
+        exit 1
     fi
 fi

@@ -1,5 +1,9 @@
 # 功能介绍
 
+[下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/index.html)
+
+解压后打开 `fucknode-docs/docs/index.html`。
+
 fucknode 后端同时支持 vmess、trojan、ss、ssr、vless、hysteria、tuic、anytls、mieru、naive 协议，支持多个面板对接，功能丰富。
 
 fucknode 后端特点
@@ -149,7 +153,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/ma
 
 ## 离线包安装
 
-如需从源码生成 Linux amd64 或 arm64 离线包，请参阅 [编译与打包说明](UPDATE.md)。
+从 [GitHub Releases](https://github.com/print520/fucknode-backend/releases) 下载与你的架构匹配的安装包和 SHA-256 文件。
 
 ```bash
 sha256sum -c fucknode-linux-amd64.tar.gz.sha256
@@ -470,7 +474,7 @@ docker rm -f fucknode               # 删除容器
 
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
-| `listen` | `0.0.0.0` | 要监听的 IP 地址，也可手动填写要监听的 IP，以逗号分隔：`1.2.3.4,2.3.4.5` |
+| `listen` | `0.0.0.0` | 实例级监听地址。留空或填 `all` 时使用 IPv4 通配地址。逗号列表按节点顺序分配，每个节点绑定一个地址。详见 [监听地址](docs/index.html#listen) |
 | `tcp_timeout` | `300` | 空闲 tcp 连接超时时间，单位：秒，设置 `0` 表示不超时 |
 | `udp_timeout` | `300` | 空闲 udp 连接超时时间，单位：秒 |
 | `mptcp` | `false` | 是否开启监听 MPTCP，注意：此开关只表示开启，实际效果取决于网络和系统是否支持 |

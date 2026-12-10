@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FuckNode 安装、面板配置、多实例、监听地址和排障手册。">
+  <title>FuckNode 使用手册</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f3f6f8;
+      --paper: #fff;
+      --ink: #142735;
+      --muted: #4e6473;
+      --line: #d3dee5;
+      --accent: #076b66;
+      --accent-light: #e3f4ef;
+      --nav: #132731;
+      --nav-text: #d5e2e8;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.72; }
+    a { color: var(--accent); text-underline-offset: .19em; }
+    :focus-visible { outline: 2px solid #0a9890; outline-offset: 3px; }
+    .skip-link { position: absolute; top: -5rem; left: 1rem; z-index: 2; padding: .5rem 1rem; background: var(--paper); }
+    .skip-link:focus { top: 1rem; }
+
+    .layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr); max-width: 89rem; margin: 0 auto; }
+    .sidebar {
+      position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto;
+      padding: 2rem 1.4rem; background: var(--nav); color: var(--nav-text);
+    }
+    .sidebar a { color: inherit; }
+    .brand { display: inline-block; color: #fff !important; font-size: 1.2rem; font-weight: 750; text-decoration: none; }
+    .sidebar-label { margin: .3rem 0 1.2rem; font-size: .85rem; color: #a9bec9; }
+    .search { margin: 0 0 1.05rem; }
+    .search label { display: block; margin-bottom: .35rem; font-size: .82rem; }
+    .search input {
+      width: 100%; border: 1px solid #526a77; border-radius: .45rem; background: #1e3745;
+      color: white; font: inherit; padding: .45rem .6rem; font-size: .83rem;
+    }
+    .search input::placeholder { color: #b9cbd4; }
+    #search-status { margin: .4rem 0 0; font-size: .77rem; color: #d4f1eb; }
+    .nav-list { display: grid; gap: .23rem; margin: 0; padding: 0; list-style: none; }
+    .nav-list a { display: block; padding: .47rem .65rem; border-radius: .4rem; text-decoration: none; font-size: .89rem; }
+    .nav-list a:hover, .nav-list a[aria-current] { background: #274953; color: #effcf9; }
+    .release { display: inline-block; margin: 1.4rem .65rem 0; font-size: .85rem; color: #a0e4d7 !important; }
+
+    main { width: min(100%, 61rem); min-width: 0; margin: 0 auto; padding: 2.5rem 2.8rem 4rem; }
+    .hero {
+      padding: clamp(1.55rem, 5vw, 3.35rem); border-radius: .95rem;
+      background: linear-gradient(120deg, #0f3e46, #07645e); color: #f5fffd;
+    }
+    .hero h1 { margin: 0 0 .55rem; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.16; letter-spacing: -.025em; }
+    .hero p { max-width: 36rem; margin: 0; color: #cdebe6; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+    .hero-actions a {
+      padding: .42rem .85rem; border: 1px solid #a2d6d0; border-radius: .45rem;
+      color: #fff; text-decoration: none; font-size: .9rem; font-weight: 650;
+    }
+    .hero-actions a:first-child { background: #e5fbf4; color: #073f39; border-color: #e5fbf4; }
+    .hero-actions a:hover { text-decoration: underline; }
+
+    .chapter {
+      margin-top: 1.12rem; padding: clamp(1.18rem, 3.45vw, 2.2rem);
+      border: 1px solid var(--line); border-radius: .7rem; background: var(--paper);
+    }
+    .chapter h2 { margin: 0 0 .85rem; font-size: clamp(1.45rem, 2.5vw, 1.8rem); line-height: 1.32; }
+    .chapter h3 { margin: 1.5rem 0 .45rem; color: #1b4c49; font-size: 1.1rem; }
+    .chapter p { margin: .6rem 0 .85rem; }
+    .chapter ul, .chapter ol { padding-left: 1.45rem; }
+    .chapter li + li { margin-top: .35rem; }
+    .chapter :last-child { margin-bottom: 0; }
+    .chapter:target { border-color: #74b8ae; }
+    .note {
+      margin: .9rem 0; padding: .65rem .9rem; border-left: .24rem solid #15857b;
+      border-radius: .25rem; background: var(--accent-light); color: #173e39;
+    }
+
+    code, pre { font-family: var(--mono); }
+    code { padding: .13em .3em; border-radius: .2em; background: #edf3f6; color: #194453; font-size: .88em; overflow-wrap: anywhere; }
+    .snippet { margin: .8rem 0 1.15rem; overflow: hidden; border-radius: .48rem; background: #132732; color: #ebf6fa; }
+    .snippet figcaption {
+      display: flex; gap: .5rem; align-items: center; justify-content: space-between;
+      min-height: 2.35rem; padding: .26rem .9rem; border-bottom: 1px solid #3a515e; color: #c5d6df;
+      font-size: .78rem;
+    }
+    .copy {
+      min-height: 1.8rem; border: 1px solid #57717e; border-radius: .3rem; background: #203d4a;
+      color: #ecf8fa; font: inherit; padding: .1rem .5rem; cursor: pointer;
+    }
+    .copy:hover { background: #315464; }
+    pre { margin: 0; padding: .85rem 1rem 1rem; overflow: auto; line-height: 1.65; font-size: .86rem; tab-size: 2; }
+    pre code { padding: 0; background: none; color: inherit; font: inherit; overflow-wrap: normal; }
+
+    .table-scroll { margin: .8rem 0 1.15rem; max-width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .58rem .72rem; vertical-align: top; }
+    thead { background: #eaf2f5; }
+    th:first-child { min-width: 8rem; }
+    tbody tr:nth-child(even) { background: #f8fbfc; }
+    .sources { color: var(--muted); font-size: .86rem; }
+    footer { margin-top: 1.5rem; padding: 0 .25rem; color: var(--muted); font-size: .86rem; }
+
+    @media (max-width: 54rem) {
+      .layout { grid-template-columns: 12.6rem minmax(0, 1fr); }
+      .sidebar { padding-inline: 1rem; }
+      main { padding: 1.75rem 1.4rem 3rem; }
+    }
+    @media (max-width: 42rem) {
+      .layout { display: block; }
+      .sidebar { position: static; height: auto; padding: 1.1rem 1.1rem 1.25rem; }
+      .sidebar-label { margin-bottom: .85rem; }
+      .nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .release { margin-top: .8rem; }
+      main { padding: 1.15rem .8rem 2rem; }
+    }
+    @media print {
+      .sidebar, .hero-actions, .copy, .skip-link { display: none !important; }
+      body, .hero, .chapter, .snippet { background: white; color: black; }
+      .hero p, .snippet figcaption { color: #333; }
+      .layout { display: block; }
+      main { width: auto; padding: 0; }
+      .chapter { border: 0; padding: .8rem 0; }
+      pre { white-space: pre-wrap; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#main">FuckNode</a>
+      <p class="sidebar-label">使用手册</p>
+      <div class="search" hidden>
+        <label for="search">搜索手册</label>
+        <input id="search" type="search" placeholder="例如 listen、Redis" autocomplete="off" aria-controls="chapter-links">
+        <p id="search-status" role="status" hidden></p>
+      </div>
+      <nav aria-label="文档目录">
+        <ul class="nav-list" id="chapter-links">
+          <li><a href="#install">安装与升级</a></li>
+          <li><a href="#panel">面板对接</a></li>
+          <li><a href="#commands">管理命令</a></li>
+          <li><a href="#instances">实例与节点</a></li>
+          <li><a href="#listen">监听地址</a></li>
+          <li><a href="#soga">Soga 迁移</a></li>
+          <li><a href="#docker">Docker 与前台运行</a></li>
+          <li><a href="#options">常用配置</a></li>
+          <li><a href="#troubleshoot">故障排查</a></li>
+        </ul>
+      </nav>
+      <a class="release" href="https://github.com/print520/fucknode-backend/releases">GitHub Releases ↗</a>
+    </aside>
+
+    <main id="main">
+      <header class="hero">
+        <h1>FuckNode 使用手册</h1>
+        <p>从安装、面板对接到多实例运维。迁移 Soga 配置前，可先核对节点类型、监听范围和规则文件路径。</p>
+        <div class="hero-actions">
+          <a href="#install">开始安装</a>
+          <a href="#listen">核对监听范围</a>
+        </div>
+      </header>
+
+      <section class="chapter" id="install">
+        <h2>安装与升级</h2>
+        <p>一键安装入口适用于脚本支持的 Linux systemd 系统，发布包支持 <code>amd64</code> 和 <code>arm64</code>。在服务器的 root Bash 会话执行安装命令。</p>
+
+        <h3>在线安装</h3>
+        <figure class="snippet">
+          <figcaption>安装公开仓库最新稳定版</figcaption>
+          <pre><code>(
+  set -e
+  installer=$(mktemp)
+  trap 'rm -f -- "$installer"' EXIT
+  curl -fsSL -o "$installer" \
+    https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh
+  bash "$installer"
+)</code></pre>
+        </figure>
+        <p>指定版本时，在示例中的 <code>bash "$installer"</code> 后追加已发布的标签。当前手册以源码工作区为准，线上包支持的功能取决于其发布版本。 <a href="https://github.com/print520/fucknode-backend/releases">查看发行版本</a></p>
+
+        <h3>离线安装</h3>
+        <p>下载与服务器架构匹配的压缩包和对应的 <code>.sha256</code> 文件。以下示例使用 amd64，ARM 服务器选用 arm64。配置文件准备就绪后再启动服务。</p>
+        <figure class="snippet">
+          <figcaption>校验并安装 systemd 发布包</figcaption>
+          <pre><code>(
+  set -e
+  sha256sum -c fucknode-linux-amd64.tar.gz.sha256
+  tar -xzf fucknode-linux-amd64.tar.gz
+  mkdir -p /usr/local/fucknode /etc/fucknode
+  install -m 755 fucknode/fucknode /usr/local/fucknode/fucknode
+  install -m 755 fucknode/fucknode.sh /usr/local/bin/fucknode
+  cp -n fucknode/example/* /etc/fucknode/
+  cp fucknode/fucknode.service fucknode/fucknode@.service /etc/systemd/system/
+  systemctl daemon-reload
+)</code></pre>
+        </figure>
+        <p class="note">校验失败时先核对下载文件与架构。发布包附带 systemd 与 OpenRC 服务文件。上面的步骤适用于 systemd。</p>
+
+        <h3>升级和管理脚本自更新</h3>
+        <figure class="snippet">
+          <figcaption>发布渠道操作</figcaption>
+          <pre><code>fucknode update
+fucknode self-update
+fucknode version</code></pre>
+        </figure>
+        <p><code>update</code> 更新程序，<code>self-update</code> 从发布包更新管理脚本。更新后用 <code>fucknode list</code> 核对自定义实例，并按需重启相应实例。</p>
+      </section>
+
+      <section class="chapter" id="panel">
+        <h2>面板对接</h2>
+        <p>用 <code>fucknode setup</code> 创建配置，或编辑 <code>/etc/fucknode/fucknode.conf</code>。已有实例需要保留其设置时，用 <code>fucknode modify</code> 或 <code>fucknode config</code> 修改单个项目。</p>
+        <figure class="snippet">
+          <figcaption>XBoard 最小配置</figcaption>
+          <pre><code>type=xboard
+api=webapi
+node_id=1
+webapi_url=https://panel.example.com
+webapi_key=YOUR_PANEL_KEY
+listen=0.0.0.0</code></pre>
+        </figure>
+        <p>将示例地址、节点 ID 和占位密钥换成面板实际值。保存后，首次启动使用 <code>fucknode start</code>，已运行的服务使用 <code>fucknode restart</code>。</p>
+
+        <div class="table-scroll" role="region" aria-label="面板类型参考" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">type</th><th scope="col">选择方式</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>xboard</code></th><td>XBoard，填写节点 ID 与面板 WebAPI 信息。</td></tr>
+              <tr><th scope="row"><code>v2node</code></th><td>读取 V2 节点配置，协议由面板返回。已有 FuckNode 配置可继续用别名 <code>xiaov2board</code>。</td></tr>
+              <tr><th scope="row"><code>xiaoborad</code></th><td>原版 UniProxy，例如原版 V2Board 1.7.x。须设置 <code>server_type</code>，例如 <code>vless</code>。已有 FuckNode 配置可继续用别名 <code>xiaov2boardv1</code>。</td></tr>
+              <tr><th scope="row"><code>v2board</code></th><td>使用独立 V2Board 适配器。选择时核对面板实际提供的接口。</td></tr>
+              <tr><th scope="row"><code>ppanel</code> / <code>sspanel</code></th><td>分别用于 PPanel、SSPanel。<code>sspanel</code> 也接受 <code>sspanel-uim</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sources">各面板支持的协议与传输组合见 <a href="../README.md">README 配置参考</a>。</p>
+      </section>
+
+      <section class="chapter" id="commands">
+        <h2>管理命令</h2>
+        <p>命令中的实例名省略时，服务操作默认针对 <code>default</code>。配置命令写入文件后，使用 <code>restart</code> 使服务重新读取配置。</p>
+        <div class="table-scroll" role="region" aria-label="管理命令参考" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">操作</th><th scope="col">命令</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">查看实例与状态</th><td><code>fucknode list</code> · <code>fucknode status node2</code></td></tr>
+              <tr><th scope="row">启动、停止、重启</th><td><code>fucknode start node2</code> · <code>fucknode stop node2</code> · <code>fucknode restart node2</code></td></tr>
+              <tr><th scope="row">开机自启</th><td><code>fucknode enable node2</code> · <code>fucknode disable node2</code></td></tr>
+              <tr><th scope="row">查看日志</th><td><code>fucknode log node2 -n 100</code> · <code>fucknode log node2 -f</code></td></tr>
+              <tr><th scope="row">编辑配置</th><td><code>fucknode modify node2</code> · <code>fucknode config node2 listen=0.0.0.0</code></td></tr>
+              <tr><th scope="row">创建、重命名、移除</th><td><code>fucknode new node2 node_id=2</code> · <code>fucknode rename node2 node3</code> · <code>fucknode remove node3</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>fucknode config</code> 无配置参数时会显示文件内容，其中可能包含面板密钥。分享排障记录前先脱敏。</p>
+      </section>
+
+      <section class="chapter" id="instances">
+        <h2>实例与节点</h2>
+        <p>实例是一套配置和一个服务进程，节点是面板分配的 <code>node_id</code>。一个实例可以同步同一面板的多个节点。需要对接不同面板、使用不同证书或分开运维时，可新建独立实例。</p>
+        <ul>
+          <li>默认实例使用 <code>/etc/fucknode/fucknode.conf</code> 和 <code>fucknode.service</code>。</li>
+          <li>名为 <code>node2</code> 的实例使用 <code>/etc/fucknode/node2/fucknode.conf</code> 和 <code>fucknode@node2.service</code>。<code>new</code> 以默认配置为模板，并应用命令参数。</li>
+          <li>规则文件的相对路径以当前实例配置文件所在目录为准。需要共用规则时，填写同一个绝对路径。</li>
+        </ul>
+        <figure class="snippet">
+          <figcaption>同一实例处理两个节点，并覆盖第 7 个节点</figcaption>
+          <pre><code>node_id=1,7
+
+[node_7]
+listen=0.0.0.0
+port_offset=1000</code></pre>
+        </figure>
+        <p><code>port_offset</code> 会加到面板下发的端口上。为节点显式设置偏移后，客户端或前置转发也要指向对应入口端口。</p>
+      </section>
+
+      <section class="chapter" id="listen">
+        <h2>监听地址</h2>
+        <p><code>listen</code> 决定服务在哪些本地地址接收连接；<code>auto_out_ip</code> 控制出口源地址的选择。两个项目分开配置。</p>
+        <div class="table-scroll" role="region" aria-label="当前监听配置行为" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">实例级配置</th><th scope="col">当前核心行为</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">省略、留空、<code>all</code></th><td>使用 <code>0.0.0.0</code> 监听 IPv4 通配地址。<code>all</code> 在实例级配置中生效。</td></tr>
+              <tr><th scope="row"><code>0.0.0.0</code></th><td>IPv4 通配地址。希望固定当前 IPv4 监听范围时可以显式填写。</td></tr>
+              <tr><th scope="row"><code>::</code></th><td>IPv6 通配地址。IPv4 兼容连接是否也可进入，取决于系统和协议的套接字行为。</td></tr>
+              <tr><th scope="row">一个具体 IP</th><td>在该地址上绑定节点端口。该 IP 必须已经在实例所在的网络命名空间中配置。</td></tr>
+              <tr><th scope="row">逗号分隔的 IP 列表</th><td>按 <code>node_id</code> 列表的顺序循环分配，每个节点获得一个地址。单节点只使用首个地址。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>节点的 USER 配置或实例配置中的 <code>[node_N]</code> 可填写一个具体地址覆盖分配结果。使用指定 IP 时，请填服务器或容器自身拥有的地址。向导中的 <code>multi_node_listen_strategy</code> 当前没有接入配置解析，实际分配遵循上表。</p>
+
+        <h3>从 Soga 迁移时的变化</h3>
+        <p>Soga 文档规定，<code>listen</code> 留空时使用 IPv4 和 IPv6 通配监听，<code>all</code> 按网卡地址分别建立监听，手工列表用于指定要绑定的地址。直接解析为同样的语义会改变 FuckNode 现有配置，尤其是逗号列表分配给多个节点的场景。 <a href="https://aagit.yougotme.cc/soga/soga-config">Soga 监听配置</a></p>
+        <ul>
+          <li><strong>IPv6 与端口。</strong> 空值切到双栈会改变 IPv6 可达范围，也可能与同端口的其他实例冲突。两个节点都绑定同一 IP 和协议端口时，需要调整地址或端口。</li>
+          <li><strong>按网卡监听。</strong> 独立监听依赖绑定时可见的地址。容器网桥只暴露容器自己的地址；新增、移除和变更网卡地址时，还需要明确何时刷新监听。</li>
+          <li><strong>实现边界。</strong> 一个节点应继续共享用户、限速、防重放和流量统计。多地址应在入站层统一管理，同时覆盖 TCP、UDP、QUIC 的就绪、关闭和证书更新。</li>
+        </ul>
+        <p class="note">监听由核心读取配置后建立。一键安装器无需接管网卡或改写已有配置。将来增加按网卡模式时，应先作为显式选项验证，再更新配置向导和示例。</p>
+      </section>
+
+      <section class="chapter" id="soga">
+        <h2>从 Soga 迁移</h2>
+        <ol>
+          <li>确认面板接口。Soga 的 <code>type=xiaov2board</code> 配上 <code>sub_type=v2node</code> 时，FuckNode 用 <code>type=v2node</code>。使用原版 UniProxy 时填 <code>type=xiaoborad</code> 和所需的 <code>server_type</code>。</li>
+          <li>选择 WebAPI 对接，填写 <code>webapi_url</code>、<code>webapi_key</code> 和 <code>node_id</code>。Soga 的 <code>api=db</code> 配置需要先改为面板提供的 WebAPI 对接。</li>
+          <li>逐项核对监听地址、证书路径、DNS 和路由文件。先启动一个实例，从日志确认节点配置与用户同步成功，然后再迁移其他实例。</li>
+        </ol>
+        <p class="note">Redis IP 限制若使用任一 <code>redis_ip_limit_*</code> 参数，旧版参数组整体忽略。迁移时一起核对启用开关、地址、数据库、TLS 与超时值。</p>
+        <p class="sources"><a href="https://aagit.yougotme.cc/soga/soga-config">Soga 配置详解</a> · <a href="https://aagit.yougotme.cc/other/limit-ip-and-device-num">Soga Redis IP 限制说明</a></p>
+      </section>
+
+      <section class="chapter" id="docker">
+        <h2>Docker 与前台运行</h2>
+        <p>Docker 示例使用源码的 Dockerfile 构建本地镜像。先为 <code>/etc/fucknode/</code> 准备配置与规则文件，或通过容器环境变量提供 WebAPI 参数。</p>
+        <figure class="snippet">
+          <figcaption>在源码根目录构建并启动 Linux 主机网络容器</figcaption>
+          <pre><code>docker build -t fucknode:local .
+docker run -d --name fucknode --restart=on-failure --network host \
+  -v /etc/fucknode/:/etc/fucknode/ fucknode:local
+docker logs -f fucknode</code></pre>
+        </figure>
+        <p>普通网桥模式下需要为实际节点端口发布对应的 TCP 或 UDP 端口。镜像内列出的 <code>EXPOSE</code> 项不能替代端口发布。</p>
+        <figure class="snippet">
+          <figcaption>使用指定配置和规则文件前台启动</figcaption>
+          <pre><code>/usr/local/fucknode/fucknode run -c /etc/fucknode/node2/fucknode.conf \
+  --routes /etc/fucknode/shared/routes.toml \
+  --dns /etc/fucknode/shared/dns.yml</code></pre>
+        </figure>
+        <p>前台运行适合核对启动错误。先确认同地址、同协议和同端口上没有另一个相同实例运行。</p>
+      </section>
+
+      <section class="chapter" id="options">
+        <h2>常用配置</h2>
+        <div class="table-scroll" role="region" aria-label="常用配置参考" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">用途</th><th scope="col">字段与注意事项</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">面板同步</th><td><code>check_interval</code> 和 <code>submit_interval</code> 的单位是秒，默认均为 60。</td></tr>
+              <tr><th scope="row">证书</th><td><code>cert_file</code> 和 <code>key_file</code> 用于已有证书。ACME 方式配置 <code>cert_mode=http</code> 或 <code>cert_mode=dns</code>，并填写 <code>cert_domain</code>。</td></tr>
+              <tr><th scope="row">DNS 与路由</th><td><code>dns_file</code>、<code>routes_file</code> 指定本地文件。<code>dns_config_url</code>、<code>routes_url</code> 配置远程来源。没有 DNS 规则或自定义服务器时，使用核心内置的 DoT 默认项。</td></tr>
+              <tr><th scope="row">用户与流量</th><td><code>user_conn_limit</code> 限制用户 IP 数，<code>user_tcp_limit</code> 限制 TCP 入站连接数；<code>user_speed_limit</code> 使用 Mbps，上报流量阈值使用 KB。</td></tr>
+              <tr><th scope="row">跨节点限制</th><td><code>redis_ip_limit_*</code> 用于全局 IP 限制，<code>redis_tcp_limit_*</code> 用于全局 TCP 连接数限制。两组参数分别设置。</td></tr>
+              <tr><th scope="row">日志</th><td><code>log_level=debug</code> 可用于临时排障。<code>log_file</code> 或 <code>log_file_dir</code> 可指定文件输出。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sources">完整字段、证书步骤和配置项默认值见 <a href="../README.md">README 配置参考</a>。</p>
+      </section>
+
+      <section class="chapter" id="troubleshoot">
+        <h2>故障排查</h2>
+        <figure class="snippet">
+          <figcaption>检查默认实例的状态、日志与监听地址</figcaption>
+          <pre><code>fucknode status
+fucknode log -n 100
+ss -lntup</code></pre>
+        </figure>
+        <ol>
+          <li><strong>配置加载失败。</strong> 核对日志中的配置路径和 <code>type</code>。<code>xiaoborad</code> 缺少 <code>server_type</code> 时会在配置加载阶段报错。</li>
+          <li><strong>面板请求失败。</strong> 核对节点 ID、密钥和面板接口类型。服务进程已启动后，再从日志确认节点配置及用户同步成功。</li>
+          <li><strong>绑定失败。</strong> 检查本地 IP 是否实际存在、同协议端口是否被占用。容器还要核对网络模式与端口发布设置。</li>
+          <li><strong>TLS 握手失败。</strong> 检查证书路径、有效期及客户端使用的域名，核对面板下发的 TLS 模式。</li>
+        </ol>
+      </section>
+
+      <footer><a href="../README.md">项目 README</a> · <a href="https://github.com/print520/fucknode-backend/releases">下载发布包</a> · <a href="#main">返回顶部</a></footer>
+    </main>
+  </div>
+
+  <script>
+    const input = document.querySelector('#search');
+    const status = document.querySelector('#search-status');
+    const links = [...document.querySelectorAll('#chapter-links a')];
+    const chapters = links.map(link => ({
+      link,
+      content: document.querySelector(link.getAttribute('href')).textContent.toLowerCase()
+    }));
+
+    input.closest('.search').hidden = false;
+    input.addEventListener('input', () => {
+      const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const matches = chapters.filter(chapter => {
+        const matchesAll = terms.every(term => chapter.content.includes(term));
+        chapter.link.parentElement.hidden = !matchesAll;
+        return matchesAll;
+      });
+      status.hidden = terms.length === 0;
+      status.textContent = matches.length ? `找到 ${matches.length} 个章节` : '没有匹配章节';
+    });
+
+    function markChapter() {
+      for (const link of links) {
+        if (link.getAttribute('href') === location.hash) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+    }
+    window.addEventListener('hashchange', markChapter);
+    markChapter();
+
+    async function copySnippet(code) {
+      const value = code.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(value);
+        return '已复制';
+      } catch {
+        const selection = window.getSelection();
+        if (selection) {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        return '已选中，请手动复制';
+      }
+    }
+
+    for (const snippet of document.querySelectorAll('.snippet')) {
+      const code = snippet.querySelector('code');
+      const caption = snippet.querySelector('figcaption');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy';
+      button.textContent = '复制';
+      button.setAttribute('aria-label', `复制${caption.textContent.trim()}`);
+      let timer;
+      button.addEventListener('click', async () => {
+        clearTimeout(timer);
+        button.textContent = await copySnippet(code);
+        timer = setTimeout(() => { button.textContent = '复制'; }, 2300);
+      });
+      caption.append(button);
+    }
+  </script>
+</body>
+</html>
