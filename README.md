@@ -1,8 +1,21 @@
-# 功能介绍
+# FuckNode
 
-[下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/doc.html) · [全部配置项](docs/doc.html#options)
+[v1.0.3 最新稳定版](https://github.com/print520/fucknode-backend/releases/tag/v1.0.3) · [下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/doc.html) · [全部配置项](docs/doc.html#options)
 
 解压后打开 `fucknode-docs/docs/doc.html`。
+
+## 在线安装
+
+在 Linux 服务器的 root Bash 中执行。
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)
+```
+
+## 联系与赞助
+
+- Telegram [@print_520](https://t.me/print_520)
+- TRC20（TRON）赞助地址 `TUMvHFWzt4Mu8XcvgJ7zdF4W7ggr8XSzhi`
 
 fucknode 后端同时支持 vmess、trojan、ss、ssr、vless、hysteria、tuic、anytls、mieru、naive 协议，支持多个面板对接，功能丰富。
 
@@ -146,12 +159,6 @@ fucknode 后端特点
 ---
 
 # fucknode 安装与配置
-
-## 在线安装
-
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)
-```
 
 ### fucknode 管理命令
 
