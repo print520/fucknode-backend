@@ -14,7 +14,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/ma
 
 ## Docker 安装
 
-在 Linux 服务器安装 Docker 和 Compose 后执行。
+在 Linux 服务器安装 Docker 和 Compose v2 后执行。
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install-docker.sh)
