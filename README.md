@@ -60,7 +60,7 @@ fucknode 后端特点
 
 > `v2node` 从 V2 配置接口读取节点协议。原版 V2Board 1.7.x 使用 `type=xiaoborad` 并指定 `server_type`。已有的 `xiaov2board` 和 `xiaov2boardv1` 配置仍可分别作为这两种类型的别名。
 
-`xboard` 和 `v2node` 可接入 Mieru 和 Naive。面板须能创建相应节点并通过 API 下发节点配置和用户。XBoard 提供这两种节点类型。Xiao V2Board 的原版 V2Node 管理接口没有开放这两种类型，使用 `type=v2node` 时请核对面板版本。参见 [XBoard 节点配置](https://github.com/cedar2025/Xboard/blob/master/app/Services/ServerService.php)和 [Xiao V2Board 创建节点校验](https://github.com/wyx2685/v2board/blob/master/app/Http/Controllers/V1/Admin/Server/V2nodeController.php)。
+XBoard 支持 Mieru 和 Naive。使用 `type=v2node` 时，面板也需支持这两种节点。
 
 从 Soga 迁移时，`type=xiaov2board` 搭配 `sub_type=v2node` 改为 `type=v2node`。走原版 UniProxy 的 Soga `type=xiaov2board` 改为 `type=xiaoborad`，并填写 `server_type`。
 

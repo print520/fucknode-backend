@@ -217,11 +217,10 @@ listen=0.0.0.0</code></pre>
         </div>
         <h3>Mieru 与 Naive</h3>
         <ul>
-          <li><code>xboard</code> 可对接 XBoard 的 Mieru 和 Naive 节点。<code>v2node</code> 也可接入这两种协议，要求面板能创建并下发对应节点。Xiao V2Board 的原版 V2Node 管理接口未开放这两种类型，请核对所用面板版本或分支。</li>
+          <li>XBoard 支持 Mieru 和 Naive。使用 <code>type=v2node</code> 时，面板也需支持这两种节点。</li>
           <li>Mieru 使用面板下发的 TCP 或 UDP 和 TrafficPattern。需要覆盖 TrafficPattern 时，在配置文件中填写 <code>mieru_traffic_pattern</code>。</li>
           <li>Naive 的 HTTPS 连接使用 TLS 和 ALPN <code>h2</code>。在 XBoard 上启用节点 TLS（<code>tls=1</code>），然后使用面板下发的证书配置，或为 FuckNode 节点设置 <code>cert_file</code> 和 <code>key_file</code>。</li>
         </ul>
-        <p class="sources"><a href="https://github.com/cedar2025/Xboard/blob/master/app/Services/ServerService.php">XBoard 节点配置</a> · <a href="https://github.com/wyx2685/v2board/blob/master/app/Http/Controllers/V1/Admin/Server/V2nodeController.php">Xiao V2Board 创建节点校验</a> · <a href="../README.md">README 配置参考</a></p>
       </section>
 
       <section class="chapter" id="commands">
