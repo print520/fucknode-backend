@@ -1,6 +1,6 @@
 # FuckNode
 
-[v1.0.3 最新稳定版](https://github.com/print520/fucknode-backend/releases/tag/v1.0.3) · [下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/doc.html) · [全部配置项](docs/doc.html#options)
+[v1.0.4 最新稳定版](https://github.com/print520/fucknode-backend/releases/tag/v1.0.4) · [下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/doc.html) · [全部配置项](docs/doc.html#options)
 
 解压后打开 `fucknode-docs/docs/doc.html`。
 
@@ -11,6 +11,16 @@
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)
 ```
+
+## Docker 安装
+
+在 Linux 服务器安装 Docker 和 Compose 后执行。
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install-docker.sh)
+```
+
+首次安装后，按提示填写配置并启动容器。再次执行可升级已有部署。
 
 ## 联系与赞助
 

@@ -91,6 +91,41 @@ install_acme() {
     /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt
 }
 
+verify_sha256() {
+    local file="$1" checksum_file="$2"
+    local expected actual
+    expected="$(awk 'NR == 1 {print $1; exit}' "$checksum_file")" || return 1
+    [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || return 1
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual="$(sha256sum "$file")" || return 1
+    elif command -v shasum >/dev/null 2>&1; then
+        actual="$(shasum -a 256 "$file")" || return 1
+    else
+        return 1
+    fi
+    [[ "${actual%% *}" == "$expected" ]]
+}
+
+install_geo_database() (
+    local config_dir="$1" filename="$2" url="$3"
+    local destination="$config_dir/$filename" staging
+    [[ -f "$destination" ]] && return 0
+    [[ -e "$destination" || -L "$destination" ]] && return 1
+    staging="$(mktemp -d "$config_dir/.geo-download.XXXXXX")" || return 1
+    trap 'rm -rf -- "$staging"' EXIT
+
+    wget -q -T 10 -t 1 -O "$staging/data" "$url" &&
+        wget -q -T 10 -t 1 -O "$staging/checksum" "$url.sha256sum" &&
+        verify_sha256 "$staging/data" "$staging/checksum" || return 1
+    chmod 644 "$staging/data" || return 1
+    # Publish only if another installer has not created the file in the meantime.
+    if ln -T "$staging/data" "$destination" 2>/dev/null; then
+        echo "已安装 $filename"
+    else
+        [[ -f "$destination" ]]
+    fi
+)
+
 stage_release() {
     local stage_dir="$1" version="${2#v}"
     local archive="$stage_dir/fucknode.tar.gz"
@@ -112,16 +147,7 @@ stage_release() {
     fi
 
     if wget -q -O "${sha_file}" "${download_url}.sha256"; then
-        local expected_sha actual_sha
-        expected_sha="$(awk 'NR == 1 {print $1}' "${sha_file}")"
-        if command -v sha256sum >/dev/null 2>&1; then
-            actual_sha="$(sha256sum "$archive" | awk '{print $1}')"
-        elif command -v shasum >/dev/null 2>&1; then
-            actual_sha="$(shasum -a 256 "$archive" | awk '{print $1}')"
-        else
-            actual_sha=""
-        fi
-        if [[ -z "${expected_sha}" || -z "${actual_sha}" || "${expected_sha}" != "${actual_sha}" ]]; then
+        if ! verify_sha256 "$archive" "$sha_file"; then
             echo -e "${red}SHA-256 校验失败，安装包可能已被篡改或损坏，已中止安装！${plain}"
             return 1
         fi
@@ -195,6 +221,14 @@ install_fucknode() (
     mv -T -- "$staged_install" "$install_dir" || exit 1
     cd "$install_dir" || exit 1
     mkdir -p /etc/fucknode/ || exit 1
+    if ! install_geo_database /etc/fucknode geoip.dat \
+        https://github.com/v2fly/geoip/releases/latest/download/geoip.dat; then
+        echo -e "${yellow}暂未安装 geoip.dat，可稍后重试安装或手动放入 /etc/fucknode。${plain}" >&2
+    fi
+    if ! install_geo_database /etc/fucknode geosite.dat \
+        https://github.com/v2fly/domain-list-community/releases/latest/download/dlc.dat; then
+        echo -e "${yellow}暂未安装 geosite.dat，可稍后重试安装或手动放入 /etc/fucknode。${plain}" >&2
+    fi
     cp -f fucknode.service fucknode@.service /etc/systemd/system/ || exit 1
     sed -i 's/\r$//' /etc/systemd/system/fucknode.service /etc/systemd/system/fucknode@.service 2>/dev/null || true
     if [[ -d /etc/sysctl.d ]]; then
@@ -232,7 +266,6 @@ SYSCTL_EOF
     if [[ ! -f /etc/fucknode/routes.toml && -f "${example_dir}/routes.toml" ]]; then
         cp "${example_dir}/routes.toml" /etc/fucknode/ || exit 1
     fi
-
     install_management_script "$install_dir/fucknode.sh" || exit 1
     if [[ "$fresh_install" == true ]]; then
         echo -e "全新安装，请先配置必要的内容"
