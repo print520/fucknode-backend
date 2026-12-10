@@ -17,6 +17,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/ma
 - Telegram [@print_520](https://t.me/print_520)
 - TRC20（TRON）赞助地址 `TUMvHFWzt4Mu8XcvgJ7zdF4W7ggr8XSzhi`
 
+## 功能介绍
+
 fucknode 后端同时支持 vmess、trojan、ss、ssr、vless、hysteria、tuic、anytls、mieru、naive 协议，支持多个面板对接，功能丰富。
 
 fucknode 后端特点
@@ -25,8 +27,6 @@ fucknode 后端特点
 - 支持主流面板 webapi 对接，自动加载节点配置与上报流量
 - 安装与配置简单明了，支持单实例多节点与多实例管理
 - 支持 proxy protocol 获取用户真实 IP
-
-## 功能介绍
 
 | 功能                              | 支持情况 |
 | ------------------------------- | ---- |
