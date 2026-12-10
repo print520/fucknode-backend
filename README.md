@@ -1,8 +1,8 @@
 # 功能介绍
 
-[下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/index.html)
+[下载 HTML 使用手册](https://github.com/print520/fucknode-backend/releases/latest/download/fucknode-docs.zip) · [手册源文件](docs/doc.html) · [全部配置项](docs/doc.html#options)
 
-解压后打开 `fucknode-docs/docs/index.html`。
+解压后打开 `fucknode-docs/docs/doc.html`。
 
 fucknode 后端同时支持 vmess、trojan、ss、ssr、vless、hysteria、tuic、anytls、mieru、naive 协议，支持多个面板对接，功能丰富。
 
@@ -45,9 +45,11 @@ fucknode 后端特点
 | ppanel | ✅ | ✅ | ✅(密码单端口) | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | sspanel | ✅ | ✅ | ✅(密码单端口) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 
-- `v2node` 通过 `/api/v2/server/config` 获取节点配置，请求携带 `node_type=v2node`，节点协议由面板返回。
-- `xiaoborad` 通过 `/api/v1/server/UniProxy/config` 获取原版 UniProxy 节点配置。原版 V2Board 1.7.x 也使用此类型，并需填写 `server_type`。
-- `v2board` 也使用 V2 节点配置接口，由独立的 V2Board 客户端处理。
+> `v2node` 从 V2 配置接口读取节点协议。原版 V2Board 1.7.x 使用 `type=xiaoborad` 并指定 `server_type`。已有的 `xiaov2board` 和 `xiaov2boardv1` 配置仍可分别作为这两种类型的别名。
+
+`xboard` 和 `v2node` 可接入 Mieru 和 Naive。面板须能创建相应节点并通过 API 下发节点配置和用户。XBoard 提供这两种节点类型。Xiao V2Board 的原版 V2Node 管理接口没有开放这两种类型，使用 `type=v2node` 时请核对面板版本。参见 [XBoard 节点配置](https://github.com/cedar2025/Xboard/blob/master/app/Services/ServerService.php)和 [Xiao V2Board 创建节点校验](https://github.com/wyx2685/v2board/blob/master/app/Http/Controllers/V1/Admin/Server/V2nodeController.php)。
+
+从 Soga 迁移时，`type=xiaov2board` 搭配 `sub_type=v2node` 改为 `type=v2node`。走原版 UniProxy 的 Soga `type=xiaov2board` 改为 `type=xiaoborad`，并填写 `server_type`。
 
 ### v2ray 后端类型支持的协议
 
@@ -137,7 +139,7 @@ fucknode 后端特点
 
 | 协议 | 支持情况 |
 | --- | --- |
-| naive | ✅（支持 HTTP/2 与 HTTP/1.1 over TLS，不支持 HTTP/3 QUIC） |
+| naive | ✅（TLS 使用 HTTP/2 和 ALPN `h2`） |
 | http / socks5 | ✅（通用入站协议，面板对接表未单列） |
 | ssr | ✅（仅 TCP，支持 `aes-128/192/256-cfb` + `auth_aes128_md5/sha1` + `obfs=plain`） |
 
@@ -145,28 +147,10 @@ fucknode 后端特点
 
 # fucknode 安装与配置
 
-## 一键安装
+## 在线安装
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)
-```
-
-## 离线包安装
-
-从 [GitHub Releases](https://github.com/print520/fucknode-backend/releases) 下载与你的架构匹配的安装包和 SHA-256 文件。
-
-```bash
-sha256sum -c fucknode-linux-amd64.tar.gz.sha256
-tar -xzf fucknode-linux-amd64.tar.gz
-
-mkdir -p /usr/local/fucknode /etc/fucknode
-install -m 755 fucknode/fucknode /usr/local/fucknode/fucknode
-install -m 755 fucknode/fucknode.sh /usr/local/bin/fucknode
-cp -n fucknode/example/* /etc/fucknode/
-
-cp fucknode/fucknode.service /etc/systemd/system/fucknode.service
-cp fucknode/fucknode@.service /etc/systemd/system/fucknode@.service
-systemctl daemon-reload
 ```
 
 ### fucknode 管理命令
@@ -198,10 +182,10 @@ fucknode version                      - 查看版本
 # XBoard 对接示例
 fucknode config type=xboard node_id=1 webapi_url=https://panel.example.com webapi_key=your_token_here
 
-# v2node 对接示例 (V2 节点配置接口，自动识别协议)
+# v2node 对接示例（自动识别节点协议）
 fucknode config type=v2node node_id=1 webapi_url=https://panel.example.com webapi_key=your_token_here
 
-# xiaoborad 对接示例 (原版 UniProxy 接口，必须指定 server_type)
+# xiaoborad 对接示例（原版 UniProxy 接口，必须指定 server_type）
 fucknode config type=xiaoborad node_id=7 server_type=vless webapi_url=https://panel.example.com webapi_key=your_token_here
 
 # PPanel 对接示例
@@ -258,81 +242,20 @@ fucknode remove node2
 
 ---
 
-## docker 安装
-
-### 一、使用 docker-compose 运行
-
-> 推荐使用 `network_mode: host`，自动映射同位端口，提升 udp nat 等级
->
-> 在 `environment` 下添加、修改需要的参数，填写 `false` 或 `true` 时需加单引号
-
-```yaml
-services:
-  fucknode:
-    image: fucknode:local   # 或使用仓库镜像
-    restart: on-failure
-    network_mode: host
-    environment:
-      type: xboard
-      node_id: 1
-      webapi_url: https://xxx.com/
-      webapi_key: xxxxxx
-      forbidden_bit_torrent: 'true'
-      # 若将 type 改为 xiaoborad，请填写对应的节点协议，例如 server_type: vless
-    volumes:
-      - "/etc/fucknode/:/etc/fucknode/"
-```
-
-#### docker-compose 常用命令
-
-```bash
-docker compose up                   # 前台启动，观察日志
-docker compose up -d                # 后台启动
-docker compose logs --tail=500      # 查看最近 500 行日志
-docker compose down                 # 停止并删除容器
-docker compose restart              # 重启
-```
-
-### 二、使用 docker 命令直接运行
-
-```bash
-docker run --restart=on-failure --name fucknode -d \
-  -v /etc/fucknode/:/etc/fucknode/ --network host \
-  -e type=xboard \
-  -e node_id=1 \
-  -e webapi_url=https://xxx.com/ \
-  -e webapi_key=xxxxxx \
-  fucknode:local
-```
-
-> 挂载空目录 `/etc/fucknode/` 时可直接通过 `-e` / `environment` 环境变量启动，无需提前准备 `fucknode.conf`。
-
-#### docker 常用命令
-
-```bash
-docker ps                           # 查看正在运行的容器
-docker ps -a                        # 查看所有容器
-docker logs -f fucknode             # 持续查看日志
-docker restart fucknode             # 重启容器
-docker rm -f fucknode               # 删除容器
-```
-
----
-
 ## 基础配置（必填）
 
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
-| `type` | `xboard` | 面板类型，可选 `xboard`、`v2board`、`v2node`、`xiaoborad`、`ppanel`、`sspanel`（兼容 `sspanel-uim`） |
-| `server_type` | 无 | `xiaoborad` 必填，也可用 `node_type`。支持 `vmess`、`vless`、`trojan`、`shadowsocks`、`hysteria`、`hysteria2`、`tuic`、`anytls`、`mieru`、`naive` |
+| `type` | `xboard` | 面板类型，可选：`xboard`、`v2board`、`v2node`、`xiaoborad`、`ppanel`、`sspanel`（兼容 `sspanel-uim`） |
+| `sub_type` | 空 | 兼容 Soga 的 `sub_type=v2node`，用于 `type=xiaov2board` 或 `type=v2node`。同时指定 `server_type` 时，核心校验面板返回的协议。 |
+| `server_type` | 无 | 节点协议（`xiaoborad` 必填），可选：`vmess`、`vless`、`trojan`、`shadowsocks`、`hysteria`、`hysteria2`、`tuic`、`anytls`、`mieru`、`naive` |
 | `node_id` | `1` | 节点 id，可配置多个，以逗号分隔：`1,2,3` |
-
-`xiaoborad` 对接多个节点时，可以为所有节点填写同一个 `server_type`，也可以按 `node_id` 顺序填写逗号分隔的协议列表。若需要单独覆盖某个节点的协议，在 `[node_节点ID]` 下设置 `server_type` 或 `node_type`。
 
 ## 对接配置（必填）
 
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
+| `api` | `webapi` | 面板对接方式，支持 `webapi` |
 | `webapi_url` | 无 | 面板 webapi 地址，一般就是主页地址 |
 | `webapi_key` | 无 | webapi 通信密钥 |
 
@@ -343,6 +266,7 @@ docker rm -f fucknode               # 删除容器
 | `default_dns` | 无 | 要使用的 dns 地址，以逗号分隔；未配置 `dns.yml` 且留空时使用内置 DoT（`1.1.1.1:853,8.8.8.8:853`） |
 | `dns_cache_time` | `10` | dns 缓存时间，单位分钟 |
 | `dns_strategy` | `ipv4_first` | dns 解析策略，可选：`ipv4_first`、`ipv4_only`、`ipv6_first`、`ipv6_only` |
+| `dns_file` | `dns.yml` | 本地 DNS 规则文件，相对路径按实例配置文件所在目录解析。 |
 | `dns_config_url` | 无 | 从 url 中加载 dns 规则配置，并自动更新。留空则从本地 `dns.yml` 加载 |
 
 ## v2ray 特殊配置（可选）
@@ -351,7 +275,8 @@ docker rm -f fucknode               # 删除容器
 | --- | --- | --- |
 | `v2ray_fallback_addr` | 无 | v2ray 回落地址，vless+tcp+tls 或 vmess+tcp+tls 下有效，若开启，则同时需设置 `tls_alpn=http/1.1` |
 | `v2ray_fallback_port` | 无 | v2ray 回落端口，vless+tcp+tls 或 vmess+tcp+tls 下有效 |
-| `vmess_auth_mode` | `auto` | vmess 请求头验证方式，可选值：`auto`、`md5`、`aead`，分别表示 `md5+aead`、`强制md5`、`强制aead` 三种验证方式 |
+| `vmess_auth_mode` | `auto` | VMess 请求头验证方式。`auto` 根据节点的 `alter_id` 决定是否启用 MD5 回退，`md5` 和 `aead` 分别强制使用对应方式。 |
+| `v2ray_reduce_memory` | `false` | VMess MD5 省内存模式。启用后，验证时间偏差窗口从 ±120 秒收紧到 ±25 秒，客户端时钟误差建议控制在 15 秒以内。AEAD 使用原有规则。 |
 | `vmess_aead_invalid_access_enable` | `false` | 是否启用错误密码攻击优化 |
 | `vmess_aead_invalid_access_count` | `30` | 错误次数 |
 | `vmess_aead_invalid_access_duration` | `60` | 错误次数统计时间，单位秒 |
@@ -372,6 +297,7 @@ docker rm -f fucknode               # 删除容器
 | `ss_invalid_access_count` | `30` | 错误次数 |
 | `ss_invalid_access_duration` | `60` | 错误次数统计时间，单位秒 |
 | `ss_invalid_access_forbidden_time` | `600` | 禁用时间，单位秒 |
+| `ss_decrypt_concurrency` | `8` | 单节点同时进行的 Shadowsocks 或 VMess 解密验证数量上限，最小为 1。 |
 
 ## ss 密码单端口 obfs 配置（可选）
 
@@ -391,6 +317,8 @@ docker rm -f fucknode               # 删除容器
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
 | `mieru_force_user_hint` | `false` | 是否强制要求 mieru 客户端发送 user hint，开启后可大幅降低 mieru 协议验证用户时占用的 cpu。注意：开启后，不支持 user hint 的 mieru 客户端将无法连接 |
+| `mieru_tcp_session_timeout` | `1800` | Mieru TCP 目标流空闲超时，单位秒。`0` 关闭该超时。节点的 `[USER]` 可覆盖全局值。 |
+| `mieru_traffic_pattern` | 空 | Mieru TrafficPattern 的 Base64 值，留空使用面板下发值。节点 `[USER]` 中的非空值优先。 |
 
 ## tls 配置（可选）
 
@@ -401,6 +329,8 @@ docker rm -f fucknode               # 删除容器
 | `tls_max_version` | 空 | tls 最高版本，可选：`1.2`、`1.3` |
 | `tls_prefer_server_cipher_suites` | `true` | 如果为 `true` 则使用服务器的最优选的密码套件 |
 | `tls_cipher_suites` | 空 | 配置加密套件列表，以逗号分隔（如 `TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256`） |
+| `auto_tls` | `false` | 在缺少证书且面板允许客户端不验证时，允许核心生成自签名证书。 |
+| `fake_sni` | `www.microsoft.com` | 核心缺少相应设置时用于自签名证书或回落的默认名称，可由节点配置覆盖。 |
 
 ## proxy_protocol 配置（可选）
 
@@ -421,6 +351,8 @@ docker rm -f fucknode               # 删除容器
 | `redis_ip_limit_tls` | `false` | 是否开启 redis tls 连接，redis 服务端需要启用 tls |
 | `redis_ip_limit_expiry` | `60` | 缓存在线 IP 的时间，单位：秒 |
 
+旧版 `redis_enable`、`redis_addr` 等配置仍可用于 Redis IP 限制。配置任一 `redis_ip_limit_*` 参数时，旧参数组整体忽略。
+
 ## 全局限制用户连接数（可选）
 
 | 参数名 | 默认值 | 说明 |
@@ -430,6 +362,7 @@ docker rm -f fucknode               # 删除容器
 | `redis_tcp_limit_password` | 无 | redis 密码 |
 | `redis_tcp_limit_db` | `0` | redis 数据库编号，默认 0，无需更改 |
 | `redis_tcp_limit_tls` | `false` | 是否开启 redis tls 连接，redis 服务端需要启用 tls |
+| `redis_timeout_ms` | `300` | Redis IP 和 TCP 限制请求的超时值，单位毫秒。运行时下限为 50 毫秒。 |
 
 ## 动态限速相关配置（可选）
 
@@ -448,12 +381,16 @@ docker rm -f fucknode               # 删除容器
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
 | `routes_url` | 无 | 从 url 中加载路由配置，并自动更新。留空则从本地文件加载 |
+| `routes_file` | `routes.toml` | 本地路由规则文件，相对路径按实例配置文件所在目录解析。 |
+
+`routes_file`、`dns_file`、`block_list_file` 和 `white_list_file` 可指定每个实例的本地规则文件。相对路径以实例配置文件所在目录为基准。
 
 ## 审计规则配置（可选）
 
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
 | `block_list_url` | 无 | 从 url 中加载审计规则配置，并自动更新。留空则从本地文件加载 |
+| `block_list_file` | `blockList` | 本地审计规则文件，相对路径按实例配置文件所在目录解析。 |
 | `block_list_white_user_id` | 无 | 审计规则白名单用户 ID，多个用英文逗号分隔，例如 `12345,23456`，白名单内的用户不受审计规则限制 |
 
 ## 白名单规则配置（可选）
@@ -461,6 +398,7 @@ docker rm -f fucknode               # 删除容器
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
 | `white_list_url` | 无 | 从 url 中加载白名单规则配置，并自动更新。留空则从本地文件加载 |
+| `white_list_file` | `whiteList` | 本地审计白名单文件，相对路径按实例配置文件所在目录解析。 |
 
 ## 用户 IP 缓存配置（可选）
 
@@ -474,10 +412,16 @@ docker rm -f fucknode               # 删除容器
 
 | 参数名 | 默认值 | 说明 |
 | --- | --- | --- |
-| `listen` | `0.0.0.0` | 实例级监听地址。留空或填 `all` 时使用 IPv4 通配地址。逗号列表按节点顺序分配，每个节点绑定一个地址。详见 [监听地址](docs/index.html#listen) |
+| `listen` | `0.0.0.0` | 实例级监听地址。留空或填 `all` 时使用 IPv4 通配地址。多地址按节点分配，见 [监听地址](docs/doc.html#listen)。 |
+| `multi_node_listen_strategy` | `auto` | `auto` 将逗号列表按节点顺序循环分配。`shared` 让未单独覆盖地址的节点使用列表首项，需要核对监听端口是否冲突。 |
 | `tcp_timeout` | `300` | 空闲 tcp 连接超时时间，单位：秒，设置 `0` 表示不超时 |
 | `udp_timeout` | `300` | 空闲 udp 连接超时时间，单位：秒 |
+| `tcp_timeout_minutes` | 无 | `tcp_timeout` 的分钟写法，迁移 Soga 的分钟值时使用。秒和分钟字段二选一。 |
+| `udp_timeout_minutes` | 无 | `udp_timeout` 的分钟写法，迁移 Soga 时填正数。秒和分钟字段二选一。 |
 | `mptcp` | `false` | 是否开启监听 MPTCP，注意：此开关只表示开启，实际效果取决于网络和系统是否支持 |
+| `out_ip_ipv4` | 空 | 实例的 IPv4 出站绑定地址，可由节点配置覆盖。 |
+| `out_ip_ipv6` | 空 | 实例的 IPv6 出站绑定地址，可由节点配置覆盖。 |
+| `port_offset` | `0` | 节点级设置，放在 `[node_N]` 或节点 `[USER]` 中。实际监听端口为面板端口加偏移。 |
 
 ## geo 文件配置（可选）
 
@@ -499,6 +443,7 @@ docker rm -f fucknode               # 删除容器
 | `user_ip_limit_cidr_prefix_v4` | `32` | 设置用户 ipv4 cidr 前缀值，假设设置为 `24`，当用户使用 `192.168.1.0/24` 下的任意 ip 进行访问，都将被视为同一 ip `192.168.1.0`，上报 ip 也将只上报 `192.168.1.0` |
 | `user_ip_limit_cidr_prefix_v6` | `64` | 设置用户 ipv6 cidr 前缀值，具体作用同上 |
 | `submit_real_ip` | `false` | 当设置为 `true` 时，配置 `user_ip_limit_cidr_prefix_v4` 和 `user_ip_limit_cidr_prefix_v6` 后上报用户真实 ip 给面板，而不是掩码后的 ip |
+| `device_limit_window` | `300` | 本地在线设备记录的活动窗口，单位秒。Redis 全局窗口由 `redis_ip_limit_expiry` 控制。 |
 
 ## 访问日志配置（可选）
 
@@ -535,8 +480,11 @@ docker rm -f fucknode               # 删除容器
 | `forbidden_bit_torrent` | `true` | 禁止 BT 下载，此项并不是万能的，请使用其它方式辅助禁止 BT 下载，例如 iptables |
 | `auto_update` | `false` | 每天自动检查并更新稳定版，仅脚本安装的可自动重启，docker 需手动重启 |
 | `log_level` | `info` | 日志等级：`debug`、`info`、`warn`、`error` |
-| `log_file_dir` | 空 | 指定日志保存的文件夹，按天保存；留空则不保存日志到文件，只输出到控制台 |
+| `log_file` | 空 | 显式指定运行日志文件路径，优先于从 `log_file_dir` 推导的路径。 |
+| `log_file_dir` | 空 | 指定运行日志目录，按天保存。`log_file` 和此项均为空时，运行日志仅输出到控制台。 |
 | `log_file_retention_days` | `7` | 日志保存天数，超过天数的日志文件将自动删除 |
+| `log_max_size_mb` | `100` | 每天写入运行日志的容量上限，单位 MiB。`0` 取消上限。 |
+| `audit_log_file` | 空 | 单独记录审计事件的文件路径。 |
 | `auto_out_ip` | `false` | 是否开启源进源出，在多 IP 机器上，自动识别入口 IP，并作为出口 IP 进行远程连接 |
 | `domain_sniff` | `true` | 是否开启主动探测域名 |
 | `sniff_redirect` | `false` | 是否开启探测域名重解析，当开启后，若客户端只传 IP 地址，则尝试探测域名并重新解析新 IP 地址进行访问 |
@@ -547,6 +495,9 @@ docker rm -f fucknode               # 删除容器
 | `detect_packet_max_len` | `4096` | `detect_packet` 最大检测长度（字节），若第一个数据包长度大于设定值，则截断进行检测 |
 | `submit_alive_ip_min_traffic` | `0` | 在线 IP 阈值流量，单位 KB，一个上报周期内，若用户使用的流量低于阈值，则不上报该用户的在线 IP |
 | `submit_traffic_min_traffic` | `0` | 阈值流量，单位 KB，一个上报周期内，若用户使用的流量低于阈值，则不上报该用户的流量数据 |
+| `masquerade` | 由面板或协议决定 | 支持回落页面的协议可设置 HTTP 或 HTTPS 地址，填 `off` 或 `none` 返回空的 404 响应。 |
+| `masquerade_url` | 空 | 回落页面地址，同设两项时优先读取 `masquerade`。 |
+| `masquerade_insecure` | `false` | 允许回落请求跳过 HTTPS 上游证书验证。 |
 
 ## 证书配置参数
 
@@ -609,3 +560,31 @@ DNS_DP_Key=xxxxx
 | --- | --- | --- |
 | `cert_domain` | 无 | 域名 |
 | `cert_mode` | 无 | 必填：`self` |
+
+## ACME 账户设置
+
+| 参数名 | 默认值 | 说明 |
+| --- | --- | --- |
+| `acme_server` | 空 | 自定义 ACME 服务。留空使用对应验证模式的默认服务。 |
+| `acme_email` | 空 | ACME 账户联系邮箱，可由节点配置覆盖。 |
+
+## 兼容别名
+
+| 参数名 | 对应字段 | 说明 |
+| --- | --- | --- |
+| `panel_type`、`node_ids` | `type`、`node_id` | 分别设置面板类型和节点 ID 列表。 |
+| `api_host`、`panel_url` | `webapi_url` | WebAPI 地址的别名。 |
+| `api_key`、`panel_key`、`webapi_mukey` | `webapi_key` | WebAPI 密钥的别名。 |
+| `node_type`、`panel_node_type` | `server_type` | 节点协议的别名。 |
+| `node_sync_interval`、`node_report_interval` | `check_interval`、`submit_interval` | 分别设置同步与上报间隔。 |
+| `listen_addr`、`disable_tls`、`dns_url` | `listen`、`force_close_ssl`、`dns_config_url` | 分别设置监听地址、关闭 TLS 和远程 DNS 规则。 |
+| `geoip_url`、`geosite_url` | `geo_ip_url`、`geo_site_url` | 分别设置 GeoIP 和 GeoSite 下载地址。 |
+| `device_limit_prefix_ipv4`、`device_limit_prefix_ipv6` | `user_ip_limit_cidr_prefix_v4`、`user_ip_limit_cidr_prefix_v6` | 分别设置 IPv4 和 IPv6 的用户地址聚合前缀。 |
+| `redis_enable`、`redis_addr`、`redis_password`、`redis_pass`、`redis_db`、`redis_tls`、`conn_limit_expiry` | `redis_ip_limit_*` | 旧版 Redis IP 限制参数。设置任一新版字段后，旧参数组整体忽略。 |
+| `redis_url` | Redis IP 限制 | 直接提供 Redis 连接 URL，优先于 IP 限制的分项连接参数。 |
+| `clickhouse_enabled` | `access_log_enable` | 旧版开关。使用该别名启用时，核心也会启用 ClickHouse 日志路径。 |
+| `clickhouse_addr`、`access_log_clickhouse_url` | `access_log_clickhouse_addr` | ClickHouse 地址的别名。 |
+| `clickhouse_db`、`clickhouse_table`、`clickhouse_password` | `access_log_clickhouse_database`、`access_log_clickhouse_table`、`access_log_clickhouse_password` | 分别设置库、表与密码。 |
+| `clickhouse_user`、`access_log_clickhouse_username` | `access_log_clickhouse_user` | ClickHouse 用户名的别名。 |
+| `log_retention_days` | `log_file_retention_days` | 文件日志保留天数的别名。 |
+| `force_vmess_aead`、`force_vmess_md5` | `vmess_auth_mode` | 旧版强制验证开关。新配置使用 `vmess_auth_mode` 选定一种模式。 |

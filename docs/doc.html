@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FuckNode 安装、面板配置、多实例、监听地址和排障手册。">
+  <title>FuckNode 使用手册</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f3f6f8;
+      --paper: #fff;
+      --ink: #142735;
+      --muted: #4e6473;
+      --line: #d3dee5;
+      --accent: #076b66;
+      --accent-light: #e3f4ef;
+      --nav: #132731;
+      --nav-text: #d5e2e8;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-padding-top: 1.5rem; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); line-height: 1.72; }
+    a { color: var(--accent); text-underline-offset: .19em; }
+    :focus-visible { outline: 2px solid #0a9890; outline-offset: 3px; }
+    .skip-link { position: absolute; top: -5rem; left: 1rem; z-index: 2; padding: .5rem 1rem; background: var(--paper); }
+    .skip-link:focus { top: 1rem; }
+
+    .layout { display: grid; grid-template-columns: 16rem minmax(0, 1fr); max-width: 89rem; margin: 0 auto; }
+    .sidebar {
+      position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto;
+      padding: 2rem 1.4rem; background: var(--nav); color: var(--nav-text);
+    }
+    .sidebar a { color: inherit; }
+    .brand { display: inline-block; color: #fff !important; font-size: 1.2rem; font-weight: 750; text-decoration: none; }
+    .sidebar-label { margin: .3rem 0 1.2rem; font-size: .85rem; color: #a9bec9; }
+    .search { margin: 0 0 1.05rem; }
+    .search label { display: block; margin-bottom: .35rem; font-size: .82rem; }
+    .search input {
+      width: 100%; border: 1px solid #526a77; border-radius: .45rem; background: #1e3745;
+      color: white; font: inherit; padding: .45rem .6rem; font-size: .83rem;
+    }
+    .search input::placeholder { color: #b9cbd4; }
+    #search-status { margin: .4rem 0 0; font-size: .77rem; color: #d4f1eb; }
+    .nav-list { display: grid; gap: .23rem; margin: 0; padding: 0; list-style: none; }
+    .nav-list a { display: block; padding: .47rem .65rem; border-radius: .4rem; text-decoration: none; font-size: .89rem; }
+    .nav-list a:hover, .nav-list a[aria-current] { background: #274953; color: #effcf9; }
+    .release { display: inline-block; margin: 1.4rem .65rem 0; font-size: .85rem; color: #a0e4d7 !important; }
+
+    main { width: min(100%, 61rem); min-width: 0; margin: 0 auto; padding: 2.5rem 2.8rem 4rem; }
+    .hero {
+      padding: clamp(1.55rem, 5vw, 3.35rem); border-radius: .95rem;
+      background: linear-gradient(120deg, #0f3e46, #07645e); color: #f5fffd;
+    }
+    .hero h1 { margin: 0 0 .55rem; font-size: clamp(2rem, 4.5vw, 3.2rem); line-height: 1.16; letter-spacing: -.025em; }
+    .hero p { max-width: 36rem; margin: 0; color: #cdebe6; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+    .hero-actions a {
+      padding: .42rem .85rem; border: 1px solid #a2d6d0; border-radius: .45rem;
+      color: #fff; text-decoration: none; font-size: .9rem; font-weight: 650;
+    }
+    .hero-actions a:first-child { background: #e5fbf4; color: #073f39; border-color: #e5fbf4; }
+    .hero-actions a:hover { text-decoration: underline; }
+
+    .chapter {
+      margin-top: 1.12rem; padding: clamp(1.18rem, 3.45vw, 2.2rem);
+      border: 1px solid var(--line); border-radius: .7rem; background: var(--paper);
+    }
+    .chapter h2 { margin: 0 0 .85rem; font-size: clamp(1.45rem, 2.5vw, 1.8rem); line-height: 1.32; }
+    .chapter h3 { margin: 1.5rem 0 .45rem; color: #1b4c49; font-size: 1.1rem; }
+    .chapter p { margin: .6rem 0 .85rem; }
+    .chapter ul, .chapter ol { padding-left: 1.45rem; }
+    .chapter li + li { margin-top: .35rem; }
+    .chapter :last-child { margin-bottom: 0; }
+    .chapter:target { border-color: #74b8ae; }
+    .config-search { margin: .9rem 0 1.15rem; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .45rem; background: #f8fbfc; }
+    .config-search label { display: block; margin-bottom: .3rem; font-weight: 650; }
+    .config-search input { width: min(100%, 24rem); padding: .42rem .6rem; border: 1px solid #7c969e; border-radius: .35rem; background: var(--paper); color: var(--ink); font: inherit; }
+    .config-search p { margin: .4rem 0 0; color: var(--muted); }
+    .note {
+      margin: .9rem 0; padding: .65rem .9rem; border-left: .24rem solid #15857b;
+      border-radius: .25rem; background: var(--accent-light); color: #173e39;
+    }
+
+    code, pre { font-family: var(--mono); }
+    code { padding: .13em .3em; border-radius: .2em; background: #edf3f6; color: #194453; font-size: .88em; overflow-wrap: anywhere; }
+    .snippet { margin: .8rem 0 1.15rem; overflow: hidden; border-radius: .48rem; background: #132732; color: #ebf6fa; }
+    .snippet figcaption {
+      display: flex; gap: .5rem; align-items: center; justify-content: space-between;
+      min-height: 2.35rem; padding: .26rem .9rem; border-bottom: 1px solid #3a515e; color: #c5d6df;
+      font-size: .78rem;
+    }
+    .copy {
+      min-height: 1.8rem; border: 1px solid #57717e; border-radius: .3rem; background: #203d4a;
+      color: #ecf8fa; font: inherit; padding: .1rem .5rem; cursor: pointer;
+    }
+    .copy:hover { background: #315464; }
+    pre { margin: 0; padding: .85rem 1rem 1rem; overflow: auto; line-height: 1.65; font-size: .86rem; tab-size: 2; }
+    pre code { padding: 0; background: none; color: inherit; font: inherit; overflow-wrap: normal; }
+
+    .table-scroll { margin: .8rem 0 1.15rem; max-width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .58rem .72rem; vertical-align: top; }
+    thead { background: #eaf2f5; }
+    th:first-child { min-width: 8rem; }
+    tbody tr:nth-child(even) { background: #f8fbfc; }
+    .sources { color: var(--muted); font-size: .86rem; }
+    footer { margin-top: 1.5rem; padding: 0 .25rem; color: var(--muted); font-size: .86rem; }
+
+    @media (max-width: 54rem) {
+      .layout { grid-template-columns: 12.6rem minmax(0, 1fr); }
+      .sidebar { padding-inline: 1rem; }
+      main { padding: 1.75rem 1.4rem 3rem; }
+    }
+    @media (max-width: 42rem) {
+      .layout { display: block; }
+      .sidebar { position: static; height: auto; padding: 1.1rem 1.1rem 1.25rem; }
+      .sidebar-label { margin-bottom: .85rem; }
+      .nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .release { margin-top: .8rem; }
+      main { padding: 1.15rem .8rem 2rem; }
+    }
+    @media print {
+      .sidebar, .hero-actions, .copy, .skip-link { display: none !important; }
+      body, .hero, .chapter, .snippet { background: white; color: black; }
+      .hero p, .snippet figcaption { color: #333; }
+      .layout { display: block; }
+      main { width: auto; padding: 0; }
+      .chapter { border: 0; padding: .8rem 0; }
+      pre { white-space: pre-wrap; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#main">FuckNode</a>
+      <p class="sidebar-label">使用手册</p>
+      <div class="search" hidden>
+        <label for="search">搜索手册</label>
+        <input id="search" type="search" placeholder="例如 listen、Redis" autocomplete="off" aria-controls="chapter-links">
+        <p id="search-status" role="status" hidden></p>
+      </div>
+      <nav aria-label="文档目录">
+        <ul class="nav-list" id="chapter-links">
+          <li><a href="#install">安装与升级</a></li>
+          <li><a href="#panel">面板对接</a></li>
+          <li><a href="#commands">管理命令</a></li>
+          <li><a href="#instances">实例与节点</a></li>
+          <li><a href="#listen">监听地址</a></li>
+          <li><a href="#soga">Soga 迁移</a></li>
+          <li><a href="#options">全部配置项</a></li>
+          <li><a href="#troubleshoot">故障排查</a></li>
+        </ul>
+      </nav>
+      <a class="release" href="https://github.com/print520/fucknode-backend/releases">GitHub Releases ↗</a>
+    </aside>
+
+    <main id="main">
+      <header class="hero">
+        <h1>FuckNode 使用手册</h1>
+        <p>从安装、面板对接到多实例运维。迁移 Soga 配置前，可先核对节点类型、监听范围和规则文件路径。</p>
+        <div class="hero-actions">
+          <a href="#install">开始安装</a>
+          <a href="#listen">核对监听范围</a>
+        </div>
+      </header>
+
+      <section class="chapter" id="install">
+        <h2>安装与升级</h2>
+        <h3>在线安装</h3>
+        <figure class="snippet">
+          <figcaption>在 Linux 服务器的 root Bash 会话中执行</figcaption>
+          <pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/print520/fucknode-backend/main/scripts/install.sh)</code></pre>
+        </figure>
+
+        <h3>升级和管理脚本自更新</h3>
+        <figure class="snippet">
+          <figcaption>发布渠道操作</figcaption>
+          <pre><code>fucknode update
+fucknode self-update
+fucknode version</code></pre>
+        </figure>
+        <p><code>update</code> 更新程序，<code>self-update</code> 从发布包更新管理脚本。更新后用 <code>fucknode list</code> 核对自定义实例，并按需重启相应实例。</p>
+      </section>
+
+      <section class="chapter" id="panel">
+        <h2>面板对接</h2>
+        <p>用 <code>fucknode setup</code> 创建配置，或编辑 <code>/etc/fucknode/fucknode.conf</code>。已有实例需要保留其设置时，用 <code>fucknode modify</code> 或 <code>fucknode config</code> 修改单个项目。</p>
+        <figure class="snippet">
+          <figcaption>XBoard 最小配置</figcaption>
+          <pre><code>type=xboard
+api=webapi
+node_id=1
+webapi_url=https://panel.example.com
+webapi_key=YOUR_PANEL_KEY
+listen=0.0.0.0</code></pre>
+        </figure>
+        <p>将示例地址、节点 ID 和占位密钥换成面板实际值。保存后，首次启动使用 <code>fucknode start</code>，已运行的服务使用 <code>fucknode restart</code>。</p>
+
+        <div class="table-scroll" role="region" aria-label="面板类型参考" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">type</th><th scope="col">选择方式</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>xboard</code></th><td>XBoard，填写节点 ID 与面板 WebAPI 信息。</td></tr>
+              <tr><th scope="row"><code>v2node</code></th><td>读取 V2 节点配置，协议由面板返回。已有 FuckNode 配置可继续用别名 <code>xiaov2board</code>。</td></tr>
+              <tr><th scope="row"><code>xiaoborad</code></th><td>原版 UniProxy，例如原版 V2Board 1.7.x。须设置 <code>server_type</code>，例如 <code>vless</code>。已有 FuckNode 配置可继续用别名 <code>xiaov2boardv1</code>。</td></tr>
+              <tr><th scope="row"><code>v2board</code></th><td>使用独立 V2Board 适配器。选择时核对面板实际提供的接口。</td></tr>
+              <tr><th scope="row"><code>ppanel</code> / <code>sspanel</code></th><td>分别用于 PPanel、SSPanel。<code>sspanel</code> 也接受 <code>sspanel-uim</code>。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Mieru 与 Naive</h3>
+        <ul>
+          <li><code>xboard</code> 可对接 XBoard 的 Mieru 和 Naive 节点。<code>v2node</code> 也可接入这两种协议，要求面板能创建并下发对应节点。Xiao V2Board 的原版 V2Node 管理接口未开放这两种类型，请核对所用面板版本或分支。</li>
+          <li>Mieru 使用面板下发的 TCP 或 UDP 和 TrafficPattern。需要覆盖 TrafficPattern 时，在配置文件中填写 <code>mieru_traffic_pattern</code>。</li>
+          <li>Naive 的 HTTPS 连接使用 TLS 和 ALPN <code>h2</code>。在 XBoard 上启用节点 TLS（<code>tls=1</code>），然后使用面板下发的证书配置，或为 FuckNode 节点设置 <code>cert_file</code> 和 <code>key_file</code>。</li>
+        </ul>
+        <p class="sources"><a href="https://github.com/cedar2025/Xboard/blob/master/app/Services/ServerService.php">XBoard 节点配置</a> · <a href="https://github.com/wyx2685/v2board/blob/master/app/Http/Controllers/V1/Admin/Server/V2nodeController.php">Xiao V2Board 创建节点校验</a> · <a href="../README.md">README 配置参考</a></p>
+      </section>
+
+      <section class="chapter" id="commands">
+        <h2>管理命令</h2>
+        <p>命令中的实例名省略时，服务操作默认针对 <code>default</code>。配置命令写入文件后，使用 <code>restart</code> 使服务重新读取配置。</p>
+        <div class="table-scroll" role="region" aria-label="管理命令参考" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">操作</th><th scope="col">命令</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">查看实例与状态</th><td><code>fucknode list</code> · <code>fucknode status node2</code></td></tr>
+              <tr><th scope="row">启动、停止、重启</th><td><code>fucknode start node2</code> · <code>fucknode stop node2</code> · <code>fucknode restart node2</code></td></tr>
+              <tr><th scope="row">开机自启</th><td><code>fucknode enable node2</code> · <code>fucknode disable node2</code></td></tr>
+              <tr><th scope="row">查看日志</th><td><code>fucknode log node2 -n 100</code> · <code>fucknode log node2 -f</code></td></tr>
+              <tr><th scope="row">编辑配置</th><td><code>fucknode modify node2</code> · <code>fucknode config node2 listen=0.0.0.0</code></td></tr>
+              <tr><th scope="row">创建、重命名、移除</th><td><code>fucknode new node2 node_id=2</code> · <code>fucknode rename node2 node3</code> · <code>fucknode remove node3</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><code>fucknode config</code> 无配置参数时会显示文件内容，其中可能包含面板密钥。分享排障记录前先脱敏。</p>
+      </section>
+
+      <section class="chapter" id="instances">
+        <h2>实例与节点</h2>
+        <p>实例是一套配置和一个服务进程，节点是面板分配的 <code>node_id</code>。一个实例可以同步同一面板的多个节点。需要对接不同面板、使用不同证书或分开运维时，可新建独立实例。</p>
+        <ul>
+          <li>默认实例使用 <code>/etc/fucknode/fucknode.conf</code> 和 <code>fucknode.service</code>。</li>
+          <li>名为 <code>node2</code> 的实例使用 <code>/etc/fucknode/node2/fucknode.conf</code> 和 <code>fucknode@node2.service</code>。<code>new</code> 以默认配置为模板，并应用命令参数。</li>
+          <li>规则文件的相对路径以当前实例配置文件所在目录为准。需要共用规则时，填写同一个绝对路径。</li>
+        </ul>
+        <figure class="snippet">
+          <figcaption>同一实例处理两个节点，并覆盖第 7 个节点</figcaption>
+          <pre><code>node_id=1,7
+
+[node_7]
+listen=0.0.0.0
+port_offset=1000</code></pre>
+        </figure>
+        <p><code>port_offset</code> 会加到面板下发的端口上。为节点显式设置偏移后，客户端或前置转发也要指向对应入口端口。</p>
+      </section>
+
+      <section class="chapter" id="listen">
+        <h2>监听地址</h2>
+        <p><code>listen</code> 决定服务在哪些本地地址接收连接；<code>auto_out_ip</code> 控制出口源地址的选择。两个项目分开配置。</p>
+        <div class="table-scroll" role="region" aria-label="当前监听配置行为" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">实例级配置</th><th scope="col">当前核心行为</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">省略、留空、<code>all</code></th><td>使用 <code>0.0.0.0</code> 监听 IPv4 通配地址。<code>all</code> 在实例级配置中生效。</td></tr>
+              <tr><th scope="row"><code>0.0.0.0</code></th><td>IPv4 通配地址。希望固定当前 IPv4 监听范围时可以显式填写。</td></tr>
+              <tr><th scope="row"><code>::</code></th><td>IPv6 通配地址。IPv4 兼容连接是否也可进入，取决于系统和协议的套接字行为。</td></tr>
+              <tr><th scope="row">一个具体 IP</th><td>在该地址上绑定节点端口。该 IP 必须已经在实例所在的网络命名空间中配置。</td></tr>
+              <tr><th scope="row">逗号分隔的 IP 列表</th><td>默认按 <code>node_id</code> 顺序循环分配，每节点一个地址。配置 <code>multi_node_listen_strategy=shared</code> 时，未显式覆盖的节点都使用首项。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>节点的 USER 配置或实例配置中的 <code>[node_N]</code> 可填写一个具体地址覆盖分配结果。使用指定 IP 时，请填服务器或容器自身拥有的地址。</p>
+
+        <h3>从 Soga 迁移时的变化</h3>
+        <p>Soga 文档规定，<code>listen</code> 留空时使用 IPv4 和 IPv6 通配监听，<code>all</code> 按网卡地址分别建立监听，手工列表用于指定要绑定的地址。直接解析为同样的语义会改变 FuckNode 现有配置，尤其是逗号列表分配给多个节点的场景。 <a href="https://aagit.yougotme.cc/soga/soga-config">Soga 监听配置</a></p>
+        <ul>
+          <li><strong>IPv6 与端口。</strong> 空值切到双栈会改变 IPv6 可达范围，也可能与同端口的其他实例冲突。两个节点都绑定同一 IP 和协议端口时，需要调整地址或端口。</li>
+          <li><strong>按网卡监听。</strong> 独立监听依赖绑定时可见的地址。容器网桥只暴露容器自己的地址；新增、移除和变更网卡地址时，还需要明确何时刷新监听。</li>
+          <li><strong>实现边界。</strong> 一个节点应继续共享用户、限速、防重放和流量统计。多地址应在入站层统一管理，同时覆盖 TCP、UDP、QUIC 的就绪、关闭和证书更新。</li>
+        </ul>
+        <p class="note">监听由核心读取配置后建立。一键安装器无需接管网卡或改写已有配置。将来增加按网卡模式时，应先作为显式选项验证，再更新配置向导和示例。</p>
+      </section>
+
+      <section class="chapter" id="soga">
+        <h2>从 Soga 迁移</h2>
+        <ol>
+          <li>确认面板接口。Soga 的 <code>type=xiaov2board</code> 搭配 <code>sub_type=v2node</code> 时，这两项可直接使用。也可设置 <code>type=v2node</code>，由面板返回协议。使用原版 UniProxy 时填 <code>type=xiaoborad</code> 和所需的 <code>server_type</code>。</li>
+          <li>选择 WebAPI 对接，填写 <code>webapi_url</code>、<code>webapi_key</code> 和 <code>node_id</code>。Soga 的 <code>api=db</code> 配置需要先改为面板提供的 WebAPI 对接。</li>
+          <li>逐项核对监听地址、证书路径、DNS 和路由文件。先启动一个实例，从日志确认节点配置与用户同步成功，然后再迁移其他实例。</li>
+          <li>Soga 的 <code>tcp_timeout</code> 和 <code>udp_timeout</code> 使用分钟。迁移原值时填写 <code>tcp_timeout_minutes</code> 和 <code>udp_timeout_minutes</code>。FuckNode 的同名秒字段可继续使用。</li>
+        </ol>
+        <p class="note">Redis IP 限制若使用任一 <code>redis_ip_limit_*</code> 参数，旧版参数组整体忽略。迁移时一起核对启用开关、地址、数据库、TLS 与超时值。</p>
+        <h3>需要单独核对的 Soga 功能</h3>
+        <ul>
+          <li><code>soga_key</code> 是 Soga 的授权配置，FuckNode WebAPI 对接使用面板的 <code>webapi_key</code>。</li>
+          <li>数据库直连参数包括 <code>db_host</code>、<code>db_port</code>、<code>db_name</code>、<code>db_user</code>、<code>db_password</code>、<code>db_max_idle_time</code>、<code>db_max_idle_conn</code> 和 <code>db_max_conn</code>。使用 <code>api=db</code> 的实例需要先确认面板是否提供 FuckNode 支持的 WebAPI。</li>
+          <li>WHMCS 对接涉及 <code>whmcs_port</code>、<code>whmcs_rate</code>、<code>whmcs_net</code>、<code>whmcs_tls</code>、<code>whmcs_alter_id</code>、<code>whmcs_ws_path</code>、<code>whmcs_service_name</code>、<code>whmcs_method</code>、<code>whmcs_password</code>、<code>whmcs_protocol</code> 和 <code>whmcs_obfs</code>。此对接与 Soga 的自定义 <code>soga-v1</code> WebAPI 都需要独立的面板适配器，当前支持的面板见<a href="#panel">面板对接</a>。</li>
+          <li><code>mu_suffix</code>、<code>mu_regex</code>、<code>ss_obfs_udp</code> 和 <code>ssr_cid_limit</code> 是未对齐的 Soga 专项功能。FuckNode 的 SSR 限制按 IP 统计，迁移时要核对面板的混淆和设备限制策略。</li>
+          <li>Soga 已弃用 <code>tfo</code>。两者的监听地址分配和默认 DNS 不同，迁移时需要核对实际入口和解析行为。</li>
+          <li>如需保留 Soga 的默认行为，检查 IPv6 聚合前缀、BT 限制及 ClickHouse 库名。Soga 的默认值分别为 <code>128</code>、<code>false</code> 和 <code>default</code>，FuckNode 分别为 <code>64</code>、<code>true</code> 和 <code>fucknode</code>。</li>
+        </ul>
+        <p class="sources"><a href="https://aagit.yougotme.cc/soga/soga-config">Soga 配置详解</a> · <a href="https://aagit.yougotme.cc/other/limit-ip-and-device-num">Soga Redis IP 限制说明</a></p>
+      </section>
+
+      <section class="chapter" id="options">
+        <h2>全部配置项</h2>
+        <p>按功能分组列出参数、默认值和兼容别名。这里以源码中的行为为准。带节点作用域的设置适用于对应的 <code>[node_N]</code> 或 <code>[USER]</code> 段。</p>
+        <div class="config-search" hidden>
+          <label for="config-filter">查找配置项</label>
+          <input id="config-filter" type="search" placeholder="例如 tcp_timeout、ClickHouse、证书" autocomplete="off" aria-controls="config-reference">
+          <p id="config-status" role="status"></p>
+        </div>
+        <div id="config-reference">
+          <!-- BEGIN CONFIG REFERENCE -->
+          <div class="config-group">
+            <h3>基础配置（必填）</h3>
+            <div class="table-scroll" role="region" aria-label="基础配置（必填）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>type</code></th><td><code>xboard</code></td><td>面板类型，可选：<code>xboard</code>、<code>v2board</code>、<code>v2node</code>、<code>xiaoborad</code>、<code>ppanel</code>、<code>sspanel</code>（兼容 <code>sspanel-uim</code>）</td></tr>
+                  <tr><th scope="row"><code>sub_type</code></th><td>空</td><td>兼容 Soga 的 <code>sub_type=v2node</code>，用于 <code>type=xiaov2board</code> 或 <code>type=v2node</code>。同时指定 <code>server_type</code> 时，核心校验面板返回的协议。</td></tr>
+                  <tr><th scope="row"><code>server_type</code></th><td>无</td><td>节点协议（<code>xiaoborad</code> 必填），可选：<code>vmess</code>、<code>vless</code>、<code>trojan</code>、<code>shadowsocks</code>、<code>hysteria</code>、<code>hysteria2</code>、<code>tuic</code>、<code>anytls</code>、<code>mieru</code>、<code>naive</code></td></tr>
+                  <tr><th scope="row"><code>node_id</code></th><td><code>1</code></td><td>节点 id，可配置多个，以逗号分隔：<code>1,2,3</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>对接配置（必填）</h3>
+            <div class="table-scroll" role="region" aria-label="对接配置（必填）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>api</code></th><td><code>webapi</code></td><td>面板对接方式，支持 <code>webapi</code></td></tr>
+                  <tr><th scope="row"><code>webapi_url</code></th><td>无</td><td>面板 webapi 地址，一般就是主页地址</td></tr>
+                  <tr><th scope="row"><code>webapi_key</code></th><td>无</td><td>webapi 通信密钥</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>dns 配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="dns 配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>default_dns</code></th><td>无</td><td>要使用的 dns 地址，以逗号分隔；未配置 <code>dns.yml</code> 且留空时使用内置 DoT（<code>1.1.1.1:853,8.8.8.8:853</code>）</td></tr>
+                  <tr><th scope="row"><code>dns_cache_time</code></th><td><code>10</code></td><td>dns 缓存时间，单位分钟</td></tr>
+                  <tr><th scope="row"><code>dns_strategy</code></th><td><code>ipv4_first</code></td><td>dns 解析策略，可选：<code>ipv4_first</code>、<code>ipv4_only</code>、<code>ipv6_first</code>、<code>ipv6_only</code></td></tr>
+                  <tr><th scope="row"><code>dns_file</code></th><td><code>dns.yml</code></td><td>本地 DNS 规则文件，相对路径按实例配置文件所在目录解析。</td></tr>
+                  <tr><th scope="row"><code>dns_config_url</code></th><td>无</td><td>从 url 中加载 dns 规则配置，并自动更新。留空则从本地 <code>dns.yml</code> 加载</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>v2ray 特殊配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="v2ray 特殊配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>v2ray_fallback_addr</code></th><td>无</td><td>v2ray 回落地址，vless+tcp+tls 或 vmess+tcp+tls 下有效，若开启，则同时需设置 <code>tls_alpn=http/1.1</code></td></tr>
+                  <tr><th scope="row"><code>v2ray_fallback_port</code></th><td>无</td><td>v2ray 回落端口，vless+tcp+tls 或 vmess+tcp+tls 下有效</td></tr>
+                  <tr><th scope="row"><code>vmess_auth_mode</code></th><td><code>auto</code></td><td>VMess 请求头验证方式。<code>auto</code> 根据节点的 <code>alter_id</code> 决定是否启用 MD5 回退，<code>md5</code> 和 <code>aead</code> 分别强制使用对应方式。</td></tr>
+                  <tr><th scope="row"><code>v2ray_reduce_memory</code></th><td><code>false</code></td><td>VMess MD5 省内存模式。启用后，验证时间偏差窗口从 ±120 秒收紧到 ±25 秒，客户端时钟误差建议控制在 15 秒以内。AEAD 使用原有规则。</td></tr>
+                  <tr><th scope="row"><code>vmess_aead_invalid_access_enable</code></th><td><code>false</code></td><td>是否启用错误密码攻击优化</td></tr>
+                  <tr><th scope="row"><code>vmess_aead_invalid_access_count</code></th><td><code>30</code></td><td>错误次数</td></tr>
+                  <tr><th scope="row"><code>vmess_aead_invalid_access_duration</code></th><td><code>60</code></td><td>错误次数统计时间，单位秒</td></tr>
+                  <tr><th scope="row"><code>vmess_aead_invalid_access_forbidden_time</code></th><td><code>600</code></td><td>禁用时间，单位秒</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>trojan 特殊配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="trojan 特殊配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>trojan_remote_addr</code></th><td>无</td><td>trojan 回落地址，若开启，则同时需设置 <code>tls_alpn=http/1.1</code></td></tr>
+                  <tr><th scope="row"><code>trojan_remote_port</code></th><td>无</td><td>trojan 回落端口</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>ss 密码单端口特殊配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="ss 密码单端口特殊配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>ss_invalid_access_enable</code></th><td><code>false</code></td><td>是否启用错误密码攻击优化</td></tr>
+                  <tr><th scope="row"><code>ss_invalid_access_count</code></th><td><code>30</code></td><td>错误次数</td></tr>
+                  <tr><th scope="row"><code>ss_invalid_access_duration</code></th><td><code>60</code></td><td>错误次数统计时间，单位秒</td></tr>
+                  <tr><th scope="row"><code>ss_invalid_access_forbidden_time</code></th><td><code>600</code></td><td>禁用时间，单位秒</td></tr>
+                  <tr><th scope="row"><code>ss_decrypt_concurrency</code></th><td><code>8</code></td><td>单节点同时进行的 Shadowsocks 或 VMess 解密验证数量上限，最小为 1。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>ss 密码单端口 obfs 配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="ss 密码单端口 obfs 配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>ss_obfs_mode</code></th><td><code>relaxed</code></td><td>可选值：<code>relaxed</code>、<code>strict</code>、<code>strict_path</code>、<code>strict_host</code>。当设置为 <code>strict</code> 时，客户端的 path 与 host 必须与服务端一致才可连接；<code>strict_path</code> 或 <code>strict_host</code> 则表示只检查 path 或 host；设置为 <code>relaxed</code> 则不做检查。<code>simple_obfs_tls</code> 混淆没有 path，<code>strict</code> 与 <code>strict_host</code> 都只检查 host（对应客户端的 SNI），<code>strict_path</code> 等同于 <code>relaxed</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>anytls 特殊配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="anytls 特殊配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>anytls_fallback_addr</code></th><td>无</td><td>anytls 回落地址，若开启，则同时需设置 <code>tls_alpn=http/1.1</code></td></tr>
+                  <tr><th scope="row"><code>anytls_fallback_port</code></th><td>无</td><td>anytls 回落端口</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>mieru 特殊配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="mieru 特殊配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>mieru_force_user_hint</code></th><td><code>false</code></td><td>是否强制要求 mieru 客户端发送 user hint，开启后可大幅降低 mieru 协议验证用户时占用的 cpu。注意：开启后，不支持 user hint 的 mieru 客户端将无法连接</td></tr>
+                  <tr><th scope="row"><code>mieru_tcp_session_timeout</code></th><td><code>1800</code></td><td>Mieru TCP 目标流空闲超时，单位秒。<code>0</code> 关闭该超时。节点的 <code>[USER]</code> 可覆盖全局值。</td></tr>
+                  <tr><th scope="row"><code>mieru_traffic_pattern</code></th><td>空</td><td>Mieru TrafficPattern 的 Base64 值，留空使用面板下发值。节点 <code>[USER]</code> 中的非空值优先。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>tls 配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="tls 配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>tls_alpn</code></th><td>按传输自动选择</td><td>TLS ALPN 配置，多协议以逗号分隔，如 <code>h2,http/1.1</code> 或 <code>http/1.1</code></td></tr>
+                  <tr><th scope="row"><code>tls_min_version</code></th><td>空</td><td>tls 最低版本，可选：<code>1.0</code>、<code>1.1</code>、<code>1.2</code>、<code>1.3</code>（底层基于 rustls，实际最低支持 <code>1.2</code>）</td></tr>
+                  <tr><th scope="row"><code>tls_max_version</code></th><td>空</td><td>tls 最高版本，可选：<code>1.2</code>、<code>1.3</code></td></tr>
+                  <tr><th scope="row"><code>tls_prefer_server_cipher_suites</code></th><td><code>true</code></td><td>如果为 <code>true</code> 则使用服务器的最优选的密码套件</td></tr>
+                  <tr><th scope="row"><code>tls_cipher_suites</code></th><td>空</td><td>配置加密套件列表，以逗号分隔（如 <code>TLS_AES_256_GCM_SHA384,TLS_CHACHA20_POLY1305_SHA256</code>）</td></tr>
+                  <tr><th scope="row"><code>auto_tls</code></th><td><code>false</code></td><td>在缺少证书且面板允许客户端不验证时，允许核心生成自签名证书。</td></tr>
+                  <tr><th scope="row"><code>fake_sni</code></th><td><code>www.microsoft.com</code></td><td>核心缺少相应设置时用于自签名证书或回落的默认名称，可由节点配置覆盖。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>proxy_protocol 配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="proxy_protocol 配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>proxy_protocol</code></th><td><code>false</code></td><td>是否启用 proxy protocol</td></tr>
+                  <tr><th scope="row"><code>udp_proxy_protocol</code></th><td><code>false</code></td><td>是否接收 udp 数据包 proxy protocol 头，<code>ss</code> 和 <code>mieru</code> 可使用</td></tr>
+                  <tr><th scope="row"><code>force_proxy_protocol</code></th><td><code>false</code></td><td>启用 <code>proxy_protocol</code> 或 <code>udp_proxy_protocol</code> 后是否强制其接收 proxy protocol 协议，若开启，则必须使用 proxy protocol 中转，无法直连</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>增强限制用户 IP 数/设备数（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="增强限制用户 IP 数/设备数（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>redis_ip_limit_enable</code></th><td><code>false</code></td><td>是否开启 redis 全局限制 IP/设备数</td></tr>
+                  <tr><th scope="row"><code>redis_ip_limit_addr</code></th><td>无</td><td>redis 地址，格式：<code>aaa.com:6379</code></td></tr>
+                  <tr><th scope="row"><code>redis_ip_limit_password</code></th><td>无</td><td>redis 密码</td></tr>
+                  <tr><th scope="row"><code>redis_ip_limit_db</code></th><td><code>0</code></td><td>redis 数据库编号，默认 0，无需更改</td></tr>
+                  <tr><th scope="row"><code>redis_ip_limit_tls</code></th><td><code>false</code></td><td>是否开启 redis tls 连接，redis 服务端需要启用 tls</td></tr>
+                  <tr><th scope="row"><code>redis_ip_limit_expiry</code></th><td><code>60</code></td><td>缓存在线 IP 的时间，单位：秒</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>全局限制用户连接数（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="全局限制用户连接数（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>redis_tcp_limit_enable</code></th><td><code>false</code></td><td>是否开启 redis 全局限制用户连接数</td></tr>
+                  <tr><th scope="row"><code>redis_tcp_limit_addr</code></th><td>无</td><td>redis 地址，格式：<code>aaa.com:6379</code></td></tr>
+                  <tr><th scope="row"><code>redis_tcp_limit_password</code></th><td>无</td><td>redis 密码</td></tr>
+                  <tr><th scope="row"><code>redis_tcp_limit_db</code></th><td><code>0</code></td><td>redis 数据库编号，默认 0，无需更改</td></tr>
+                  <tr><th scope="row"><code>redis_tcp_limit_tls</code></th><td><code>false</code></td><td>是否开启 redis tls 连接，redis 服务端需要启用 tls</td></tr>
+                  <tr><th scope="row"><code>redis_timeout_ms</code></th><td><code>300</code></td><td>Redis IP 和 TCP 限制请求的超时值，单位毫秒。运行时下限为 50 毫秒。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>动态限速相关配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="动态限速相关配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>dy_limit_enable</code></th><td><code>false</code></td><td>动态限速总开关</td></tr>
+                  <tr><th scope="row"><code>dy_limit_duration</code></th><td>无</td><td>设置启用限速的时间段，留空表示全天限速</td></tr>
+                  <tr><th scope="row"><code>dy_limit_trigger_time</code></th><td><code>60</code></td><td>触发限速时间，秒</td></tr>
+                  <tr><th scope="row"><code>dy_limit_trigger_speed</code></th><td><code>100</code></td><td>触发限速阈值，Mbps</td></tr>
+                  <tr><th scope="row"><code>dy_limit_speed</code></th><td><code>30</code></td><td>触发限速后的限速值，Mbps</td></tr>
+                  <tr><th scope="row"><code>dy_limit_time</code></th><td><code>600</code></td><td>触发限速后的限速时间，秒</td></tr>
+                  <tr><th scope="row"><code>dy_limit_white_user_id</code></th><td>无</td><td>动态限速用户白名单，填写用户 id，以 <code>,</code> 分隔多个用户 id，在白名单的用户永远不会被动态限速</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>多路由多出口负载均衡配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="多路由多出口负载均衡配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>routes_url</code></th><td>无</td><td>从 url 中加载路由配置，并自动更新。留空则从本地文件加载</td></tr>
+                  <tr><th scope="row"><code>routes_file</code></th><td><code>routes.toml</code></td><td>本地路由规则文件，相对路径按实例配置文件所在目录解析。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>审计规则配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="审计规则配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>block_list_url</code></th><td>无</td><td>从 url 中加载审计规则配置，并自动更新。留空则从本地文件加载</td></tr>
+                  <tr><th scope="row"><code>block_list_file</code></th><td><code>blockList</code></td><td>本地审计规则文件，相对路径按实例配置文件所在目录解析。</td></tr>
+                  <tr><th scope="row"><code>block_list_white_user_id</code></th><td>无</td><td>审计规则白名单用户 ID，多个用英文逗号分隔，例如 <code>12345,23456</code>，白名单内的用户不受审计规则限制</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>白名单规则配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="白名单规则配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>white_list_url</code></th><td>无</td><td>从 url 中加载白名单规则配置，并自动更新。留空则从本地文件加载</td></tr>
+                  <tr><th scope="row"><code>white_list_file</code></th><td><code>whiteList</code></td><td>本地审计白名单文件，相对路径按实例配置文件所在目录解析。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>用户 IP 缓存配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="用户 IP 缓存配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>ip_user_cache_time</code></th><td><code>1</code></td><td>用户 IP 缓存时间，单位：小时</td></tr>
+                  <tr><th scope="row"><code>ip_user_cache_save_enable</code></th><td><code>true</code></td><td>用户 IP 缓存是否自动保存到硬盘，可有效解决重启后缓存丢失的问题，建议开启</td></tr>
+                  <tr><th scope="row"><code>ip_user_cache_save_dir</code></th><td><code>/etc/fucknode/</code></td><td>用户 IP 缓存保存文件夹</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>网络配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="网络配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>listen</code></th><td><code>0.0.0.0</code></td><td>实例级监听地址。留空或填 <code>all</code> 时使用 IPv4 通配地址。多地址按节点分配，见 <a href="#listen">监听地址</a>。</td></tr>
+                  <tr><th scope="row"><code>multi_node_listen_strategy</code></th><td><code>auto</code></td><td><code>auto</code> 将逗号列表按节点顺序循环分配。<code>shared</code> 让未单独覆盖地址的节点使用列表首项，需要核对监听端口是否冲突。</td></tr>
+                  <tr><th scope="row"><code>tcp_timeout</code></th><td><code>300</code></td><td>空闲 tcp 连接超时时间，单位：秒，设置 <code>0</code> 表示不超时</td></tr>
+                  <tr><th scope="row"><code>udp_timeout</code></th><td><code>300</code></td><td>空闲 udp 连接超时时间，单位：秒</td></tr>
+                  <tr><th scope="row"><code>tcp_timeout_minutes</code></th><td>无</td><td><code>tcp_timeout</code> 的分钟写法，迁移 Soga 的分钟值时使用。秒和分钟字段二选一。</td></tr>
+                  <tr><th scope="row"><code>udp_timeout_minutes</code></th><td>无</td><td><code>udp_timeout</code> 的分钟写法，迁移 Soga 时填正数。秒和分钟字段二选一。</td></tr>
+                  <tr><th scope="row"><code>mptcp</code></th><td><code>false</code></td><td>是否开启监听 MPTCP，注意：此开关只表示开启，实际效果取决于网络和系统是否支持</td></tr>
+                  <tr><th scope="row"><code>out_ip_ipv4</code></th><td>空</td><td>实例的 IPv4 出站绑定地址，可由节点配置覆盖。</td></tr>
+                  <tr><th scope="row"><code>out_ip_ipv6</code></th><td>空</td><td>实例的 IPv6 出站绑定地址，可由节点配置覆盖。</td></tr>
+                  <tr><th scope="row"><code>port_offset</code></th><td><code>0</code></td><td>节点级设置，放在 <code>[node_N]</code> 或节点 <code>[USER]</code> 中。实际监听端口为面板端口加偏移。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>geo 文件配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="geo 文件配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>geo_update_enable</code></th><td><code>false</code></td><td>是否启用 <code>geosite.dat</code> 和 <code>geoip.dat</code> 文件自动更新</td></tr>
+                  <tr><th scope="row"><code>geo_update_interval</code></th><td><code>24</code></td><td><code>geosite.dat</code> 和 <code>geoip.dat</code> 文件更新间隔，单位：小时</td></tr>
+                  <tr><th scope="row"><code>geo_site_url</code></th><td>无</td><td><code>geosite.dat</code> 文件下载地址</td></tr>
+                  <tr><th scope="row"><code>geo_ip_url</code></th><td>无</td><td><code>geoip.dat</code> 文件下载地址</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>用户相关配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="用户相关配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>user_conn_limit</code></th><td><code>0</code></td><td>限制每名用户正在使用的 IP 数，达到限制后该用户无法使用新的 IP 进行连接，0 表示不限制，若面板也下发相同功能的参数，则取两者的最低限制</td></tr>
+                  <tr><th scope="row"><code>user_tcp_limit</code></th><td><code>0</code></td><td>限制每名用户正在使用的 tcp 连接数，达到限制后该用户无法建立新的 tcp 连接，0 表示不限制。默认为单节点限制，所有节点合计限制参考全局限制用户连接数</td></tr>
+                  <tr><th scope="row"><code>user_speed_limit</code></th><td><code>0</code></td><td>用户限速，单位 Mbps，0 为不限制，若面板也下发相同功能的参数，则取两者的最低限制</td></tr>
+                  <tr><th scope="row"><code>node_speed_limit</code></th><td><code>0</code></td><td>节点总限速，单位 Mbps，0 为不限速，若面板也下发相同功能的参数，则取两者的最低限制</td></tr>
+                  <tr><th scope="row"><code>user_ip_limit_cidr_prefix_v4</code></th><td><code>32</code></td><td>设置用户 ipv4 cidr 前缀值，假设设置为 <code>24</code>，当用户使用 <code>192.168.1.0/24</code> 下的任意 ip 进行访问，都将被视为同一 ip <code>192.168.1.0</code>，上报 ip 也将只上报 <code>192.168.1.0</code></td></tr>
+                  <tr><th scope="row"><code>user_ip_limit_cidr_prefix_v6</code></th><td><code>64</code></td><td>设置用户 ipv6 cidr 前缀值，具体作用同上</td></tr>
+                  <tr><th scope="row"><code>submit_real_ip</code></th><td><code>false</code></td><td>当设置为 <code>true</code> 时，配置 <code>user_ip_limit_cidr_prefix_v4</code> 和 <code>user_ip_limit_cidr_prefix_v6</code> 后上报用户真实 ip 给面板，而不是掩码后的 ip</td></tr>
+                  <tr><th scope="row"><code>device_limit_window</code></th><td><code>300</code></td><td>本地在线设备记录的活动窗口，单位秒。Redis 全局窗口由 <code>redis_ip_limit_expiry</code> 控制。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>访问日志配置（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="访问日志配置（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>access_log_enable</code></th><td><code>false</code></td><td>是否记录用户访问日志</td></tr>
+                  <tr><th scope="row"><code>access_log_mode</code></th><td><code>local</code></td><td>访问日志保存模式，可选：<code>local</code> 保存到本地文件、<code>clickhouse</code> 保存到 ClickHouse</td></tr>
+                  <tr><th scope="row"><code>access_log_dir</code></th><td><code>/etc/fucknode/access_log</code></td><td><code>local</code> 模式下访问日志保存的文件夹</td></tr>
+                  <tr><th scope="row"><code>access_log_retention_hours</code></th><td><code>72</code></td><td>访问日志保存小时数，超过时长的日志文件将自动删除，设置为 0 表示永久保存。仅 <code>local</code> 模式生效，<code>clickhouse</code> 模式下不生效</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>ClickHouse 模式（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="ClickHouse 模式（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>access_log_clickhouse_addr</code></th><td><code>http://127.0.0.1:8123</code></td><td>ClickHouse HTTP 地址，如 <code>127.0.0.1:8123</code>，不带端口时 http 默认 8123、https 默认 8443</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_tls</code></th><td><code>false</code></td><td>是否使用 https 连接，开启后不带端口时默认 8443</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_database</code></th><td><code>fucknode</code></td><td>库名</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_table</code></th><td><code>access_log</code></td><td>表名</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_user</code></th><td><code>default</code></td><td>用户名</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_password</code></th><td>空</td><td>密码</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_batch_size</code></th><td><code>1000</code></td><td>单批最大写入条数</td></tr>
+                  <tr><th scope="row"><code>access_log_clickhouse_auto_create</code></th><td><code>true</code></td><td>是否自动建库建表，关闭时需自行提前建表</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>其它杂项（可选）</h3>
+            <div class="table-scroll" role="region" aria-label="其它杂项（可选）" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>check_interval</code></th><td><code>60</code></td><td>节点同步间隔时间，单位秒（最低 <code>10</code>）</td></tr>
+                  <tr><th scope="row"><code>submit_interval</code></th><td><code>60</code></td><td>提交数据间隔时间，单位秒（最低 <code>10</code>）</td></tr>
+                  <tr><th scope="row"><code>random_interval_range</code></th><td><code>10</code></td><td>随机化 <code>check_interval</code> 与 <code>submit_interval</code> 间隔时间，分散面板 webapi 压力</td></tr>
+                  <tr><th scope="row"><code>force_close_ssl</code></th><td><code>false</code></td><td>设为 <code>true</code> 可强制关闭 tls，便于使用其他工具反代 tls</td></tr>
+                  <tr><th scope="row"><code>forbidden_bit_torrent</code></th><td><code>true</code></td><td>禁止 BT 下载，此项并不是万能的，请使用其它方式辅助禁止 BT 下载，例如 iptables</td></tr>
+                  <tr><th scope="row"><code>auto_update</code></th><td><code>false</code></td><td>每天自动检查并更新稳定版，仅脚本安装的可自动重启，docker 需手动重启</td></tr>
+                  <tr><th scope="row"><code>log_level</code></th><td><code>info</code></td><td>日志等级：<code>debug</code>、<code>info</code>、<code>warn</code>、<code>error</code></td></tr>
+                  <tr><th scope="row"><code>log_file</code></th><td>空</td><td>显式指定运行日志文件路径，优先于从 <code>log_file_dir</code> 推导的路径。</td></tr>
+                  <tr><th scope="row"><code>log_file_dir</code></th><td>空</td><td>指定运行日志目录，按天保存。<code>log_file</code> 和此项均为空时，运行日志仅输出到控制台。</td></tr>
+                  <tr><th scope="row"><code>log_file_retention_days</code></th><td><code>7</code></td><td>日志保存天数，超过天数的日志文件将自动删除</td></tr>
+                  <tr><th scope="row"><code>log_max_size_mb</code></th><td><code>100</code></td><td>每天写入运行日志的容量上限，单位 MiB。<code>0</code> 取消上限。</td></tr>
+                  <tr><th scope="row"><code>audit_log_file</code></th><td>空</td><td>单独记录审计事件的文件路径。</td></tr>
+                  <tr><th scope="row"><code>auto_out_ip</code></th><td><code>false</code></td><td>是否开启源进源出，在多 IP 机器上，自动识别入口 IP，并作为出口 IP 进行远程连接</td></tr>
+                  <tr><th scope="row"><code>domain_sniff</code></th><td><code>true</code></td><td>是否开启主动探测域名</td></tr>
+                  <tr><th scope="row"><code>sniff_redirect</code></th><td><code>false</code></td><td>是否开启探测域名重解析，当开启后，若客户端只传 IP 地址，则尝试探测域名并重新解析新 IP 地址进行访问</td></tr>
+                  <tr><th scope="row"><code>sniff_timeout</code></th><td><code>500</code></td><td>探测域名时等待客户端首包的超时时间，单位：毫秒，设置为 0 表示不超时</td></tr>
+                  <tr><th scope="row"><code>forbidden_ports</code></th><td>无</td><td>禁止代理的端口，支持单个端口和端口段的形式，以逗号分隔，例：<code>25,465,1-100,200</code></td></tr>
+                  <tr><th scope="row"><code>ban_private_ip</code></th><td><code>true</code></td><td>是否禁止代理内网 ip</td></tr>
+                  <tr><th scope="row"><code>detect_packet</code></th><td><code>false</code></td><td>启用后使用审计规则中的正则表达式检测明文数据包（只检测每个连接的第一个数据包）</td></tr>
+                  <tr><th scope="row"><code>detect_packet_max_len</code></th><td><code>4096</code></td><td><code>detect_packet</code> 最大检测长度（字节），若第一个数据包长度大于设定值，则截断进行检测</td></tr>
+                  <tr><th scope="row"><code>submit_alive_ip_min_traffic</code></th><td><code>0</code></td><td>在线 IP 阈值流量，单位 KB，一个上报周期内，若用户使用的流量低于阈值，则不上报该用户的在线 IP</td></tr>
+                  <tr><th scope="row"><code>submit_traffic_min_traffic</code></th><td><code>0</code></td><td>阈值流量，单位 KB，一个上报周期内，若用户使用的流量低于阈值，则不上报该用户的流量数据</td></tr>
+                  <tr><th scope="row"><code>masquerade</code></th><td>由面板或协议决定</td><td>支持回落页面的协议可设置 HTTP 或 HTTPS 地址，填 <code>off</code> 或 <code>none</code> 返回空的 404 响应。</td></tr>
+                  <tr><th scope="row"><code>masquerade_url</code></th><td>空</td><td>回落页面地址，同设两项时优先读取 <code>masquerade</code>。</td></tr>
+                  <tr><th scope="row"><code>masquerade_insecure</code></th><td><code>false</code></td><td>允许回落请求跳过 HTTPS 上游证书验证。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>① 自定义证书文件路径</h3>
+            <div class="table-scroll" role="region" aria-label="① 自定义证书文件路径" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>cert_file</code></th><td>无</td><td>证书文件路径</td></tr>
+                  <tr><th scope="row"><code>key_file</code></th><td>无</td><td>密钥文件路径</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>② http 验证自动申请证书</h3>
+            <div class="table-scroll" role="region" aria-label="② http 验证自动申请证书" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>cert_domain</code></th><td>无</td><td>域名</td></tr>
+                  <tr><th scope="row"><code>cert_mode</code></th><td>无</td><td>填 <code>http</code></td></tr>
+                  <tr><th scope="row"><code>cert_key_length</code></th><td><code>ec-256</code></td><td>留空默认申请 <code>ec-256</code> 证书，支持 <code>ec-256</code> 或 <code>ec-384</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>③ dns 验证自动申请证书</h3>
+            <div class="table-scroll" role="region" aria-label="③ dns 验证自动申请证书" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>cert_domain</code></th><td>无</td><td>域名</td></tr>
+                  <tr><th scope="row"><code>cert_mode</code></th><td><code>http</code></td><td>必填：<code>dns</code></td></tr>
+                  <tr><th scope="row"><code>cert_key_length</code></th><td>无</td><td>留空则申请 RSA 证书，填写 <code>ec-256</code> 或 <code>ec-384</code> 则申请 ECC 证书</td></tr>
+                  <tr><th scope="row"><code>dns_provider</code></th><td>无</td><td>DNS 服务商名称（如 <code>dns_cf</code>、<code>dns_dp</code>）</td></tr>
+                  <tr><th scope="row"><code>DNS_xxx</code></th><td>无</td><td>需要配置的邮箱、密钥等（区分大小写，自动去掉 <code>DNS_</code> 前缀传给 <code>acme.sh</code>）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>④ 自签名证书</h3>
+            <div class="table-scroll" role="region" aria-label="④ 自签名证书" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>cert_domain</code></th><td>无</td><td>域名</td></tr>
+                  <tr><th scope="row"><code>cert_mode</code></th><td>无</td><td>必填：<code>self</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>ACME 账户设置</h3>
+            <div class="table-scroll" role="region" aria-label="ACME 账户设置" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">默认值</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>acme_server</code></th><td>空</td><td>自定义 ACME 服务。留空使用对应验证模式的默认服务。</td></tr>
+                  <tr><th scope="row"><code>acme_email</code></th><td>空</td><td>ACME 账户联系邮箱，可由节点配置覆盖。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="config-group">
+            <h3>兼容别名</h3>
+            <div class="table-scroll" role="region" aria-label="兼容别名" tabindex="0">
+              <table>
+                <thead><tr><th scope="col">配置项</th><th scope="col">对应字段</th><th scope="col">说明</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><code>panel_type</code>、<code>node_ids</code></th><td><code>type</code>、<code>node_id</code></td><td>分别设置面板类型和节点 ID 列表。</td></tr>
+                  <tr><th scope="row"><code>api_host</code>、<code>panel_url</code></th><td><code>webapi_url</code></td><td>WebAPI 地址的别名。</td></tr>
+                  <tr><th scope="row"><code>api_key</code>、<code>panel_key</code>、<code>webapi_mukey</code></th><td><code>webapi_key</code></td><td>WebAPI 密钥的别名。</td></tr>
+                  <tr><th scope="row"><code>node_type</code>、<code>panel_node_type</code></th><td><code>server_type</code></td><td>节点协议的别名。</td></tr>
+                  <tr><th scope="row"><code>node_sync_interval</code>、<code>node_report_interval</code></th><td><code>check_interval</code>、<code>submit_interval</code></td><td>分别设置同步与上报间隔。</td></tr>
+                  <tr><th scope="row"><code>listen_addr</code>、<code>disable_tls</code>、<code>dns_url</code></th><td><code>listen</code>、<code>force_close_ssl</code>、<code>dns_config_url</code></td><td>分别设置监听地址、关闭 TLS 和远程 DNS 规则。</td></tr>
+                  <tr><th scope="row"><code>geoip_url</code>、<code>geosite_url</code></th><td><code>geo_ip_url</code>、<code>geo_site_url</code></td><td>分别设置 GeoIP 和 GeoSite 下载地址。</td></tr>
+                  <tr><th scope="row"><code>device_limit_prefix_ipv4</code>、<code>device_limit_prefix_ipv6</code></th><td><code>user_ip_limit_cidr_prefix_v4</code>、<code>user_ip_limit_cidr_prefix_v6</code></td><td>分别设置 IPv4 和 IPv6 的用户地址聚合前缀。</td></tr>
+                  <tr><th scope="row"><code>redis_enable</code>、<code>redis_addr</code>、<code>redis_password</code>、<code>redis_pass</code>、<code>redis_db</code>、<code>redis_tls</code>、<code>conn_limit_expiry</code></th><td><code>redis_ip_limit_*</code></td><td>旧版 Redis IP 限制参数。设置任一新版字段后，旧参数组整体忽略。</td></tr>
+                  <tr><th scope="row"><code>redis_url</code></th><td>Redis IP 限制</td><td>直接提供 Redis 连接 URL，优先于 IP 限制的分项连接参数。</td></tr>
+                  <tr><th scope="row"><code>clickhouse_enabled</code></th><td><code>access_log_enable</code></td><td>旧版开关。使用该别名启用时，核心也会启用 ClickHouse 日志路径。</td></tr>
+                  <tr><th scope="row"><code>clickhouse_addr</code>、<code>access_log_clickhouse_url</code></th><td><code>access_log_clickhouse_addr</code></td><td>ClickHouse 地址的别名。</td></tr>
+                  <tr><th scope="row"><code>clickhouse_db</code>、<code>clickhouse_table</code>、<code>clickhouse_password</code></th><td><code>access_log_clickhouse_database</code>、<code>access_log_clickhouse_table</code>、<code>access_log_clickhouse_password</code></td><td>分别设置库、表与密码。</td></tr>
+                  <tr><th scope="row"><code>clickhouse_user</code>、<code>access_log_clickhouse_username</code></th><td><code>access_log_clickhouse_user</code></td><td>ClickHouse 用户名的别名。</td></tr>
+                  <tr><th scope="row"><code>log_retention_days</code></th><td><code>log_file_retention_days</code></td><td>文件日志保留天数的别名。</td></tr>
+                  <tr><th scope="row"><code>force_vmess_aead</code>、<code>force_vmess_md5</code></th><td><code>vmess_auth_mode</code></td><td>旧版强制验证开关。新配置使用 <code>vmess_auth_mode</code> 选定一种模式。</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- END CONFIG REFERENCE -->
+        </div>
+      </section>
+
+      <section class="chapter" id="troubleshoot">
+        <h2>故障排查</h2>
+        <figure class="snippet">
+          <figcaption>检查默认实例的状态、日志与监听地址</figcaption>
+          <pre><code>fucknode status
+fucknode log -n 100
+ss -lntup</code></pre>
+        </figure>
+        <ol>
+          <li><strong>配置加载失败。</strong> 核对日志中的配置路径和 <code>type</code>。<code>xiaoborad</code> 缺少 <code>server_type</code> 时会在配置加载阶段报错。</li>
+          <li><strong>面板请求失败。</strong> 核对节点 ID、密钥和面板接口类型。服务进程已启动后，再从日志确认节点配置及用户同步成功。</li>
+          <li><strong>绑定失败。</strong> 检查本地 IP 是否实际存在、同协议端口是否被占用。容器还要核对网络模式与端口发布设置。</li>
+          <li><strong>TLS 握手失败。</strong> 检查证书路径、有效期及客户端使用的域名，核对面板下发的 TLS 模式。</li>
+        </ol>
+      </section>
+
+      <footer><a href="../README.md">项目 README</a> · <a href="https://github.com/print520/fucknode-backend/releases">下载发布包</a> · <a href="#main">返回顶部</a></footer>
+    </main>
+  </div>
+
+  <script>
+    const input = document.querySelector('#search');
+    const status = document.querySelector('#search-status');
+    const links = [...document.querySelectorAll('#chapter-links a')];
+    const chapters = links.map(link => ({
+      link,
+      content: document.querySelector(link.getAttribute('href')).textContent.toLowerCase()
+    }));
+
+    input.closest('.search').hidden = false;
+    input.addEventListener('input', () => {
+      const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      const matches = chapters.filter(chapter => {
+        const matchesAll = terms.every(term => chapter.content.includes(term));
+        chapter.link.parentElement.hidden = !matchesAll;
+        return matchesAll;
+      });
+      status.hidden = terms.length === 0;
+      status.textContent = matches.length ? `找到 ${matches.length} 个章节` : '没有匹配章节';
+    });
+
+    const configFilter = document.querySelector('#config-filter');
+    const configStatus = document.querySelector('#config-status');
+    const configGroups = [...document.querySelectorAll('#config-reference .config-group')];
+    const configRows = configGroups.flatMap(group => [...group.querySelectorAll('tbody tr')]);
+    configFilter.closest('.config-search').hidden = false;
+    configStatus.textContent = `共 ${configRows.length} 条参考记录`;
+    configFilter.addEventListener('input', () => {
+      const terms = configFilter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+      let matches = 0;
+      for (const group of configGroups) {
+        const heading = group.querySelector('h3').textContent.toLowerCase();
+        let visible = false;
+        for (const row of group.querySelectorAll('tbody tr')) {
+          const searchable = heading + ' ' + row.textContent.toLowerCase();
+          row.hidden = !terms.every(term => searchable.includes(term));
+          if (!row.hidden) {
+            visible = true;
+            matches++;
+          }
+        }
+        group.hidden = !visible;
+      }
+      configStatus.textContent = matches ? `显示 ${matches} 条参考记录` : '没有匹配的配置项';
+    });
+
+    function markChapter() {
+      for (const link of links) {
+        if (link.getAttribute('href') === location.hash) {
+          link.setAttribute('aria-current', 'location');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      }
+    }
+    window.addEventListener('hashchange', markChapter);
+    markChapter();
+
+    async function copySnippet(code) {
+      const value = code.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(value);
+        return '已复制';
+      } catch {
+        const selection = window.getSelection();
+        if (selection) {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        return '已选中，请手动复制';
+      }
+    }
+
+    for (const snippet of document.querySelectorAll('.snippet')) {
+      const code = snippet.querySelector('code');
+      const caption = snippet.querySelector('figcaption');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'copy';
+      button.textContent = '复制';
+      button.setAttribute('aria-label', `复制${caption.textContent.trim()}`);
+      let timer;
+      button.addEventListener('click', async () => {
+        clearTimeout(timer);
+        button.textContent = await copySnippet(code);
+        timer = setTimeout(() => { button.textContent = '复制'; }, 2300);
+      });
+      caption.append(button);
+    }
+  </script>
+</body>
+</html>
